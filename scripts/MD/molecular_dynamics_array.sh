@@ -5,7 +5,7 @@
 #SBATCH --cpus-per-task=24
 #SBATCH --mem=60G
 #SBATCH --time=3:00:00
-#SBATCH --array=0-49%1
+#SBATCH --array=0-49%15
 #SBATCH --output=logs/molecular_dynamics_array.log
 #SBATCH --job-name=MD_A
 
