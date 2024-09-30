@@ -1,4 +1,3 @@
-
 ! Section with general information regarding which
 ! kind of simulation to perform an general
 ! settings
@@ -43,17 +42,18 @@
 
 		! Parameters needed to perform an SCF run.
 		&SCF
-			MAX_SCF 30 ! Max number of steps for an inner SCF loop
-			EPS_SCF 1e-06 ! Convergence threshold for SCF
+			MAX_SCF 35 ! Max number of steps for an inner SCF loop
+			EPS_SCF {EPS_SCF} ! Convergence threshold for SCF
 			SCF_GUESS ATOMIC ! How to initialize the density matrix
 			MAX_ITER_LUMO 400 ! Iterations for solving for unoccupied levels when running OT
 			&OT
 				MINIMIZER CG
 				PRECONDITIONER FULL_SINGLE_INVERSE
 			&END OT
+			! Threshold for the outer loop 
 			&OUTER_SCF T
 				MAX_SCF 35
-				EPS_SCF 1e-06
+				EPS_SCF {EPS_SCF}
 			&END OUTER_SCF
 		&END SCF
 
@@ -62,10 +62,11 @@
 		! treated on different grids, where the spacing
 		! of FFT integration points can be tailored to
 		! the degree of sharpness/diffusiveness
+		! decrease grid cutoff to fix OOM error
 		&MGRID
 			COMMENSURATE TRUE
-			CUTOFF 1000 ! Cutoff in [Ry] for finest level of the MG.
-			REL_CUTOFF 60 ! Controls which gaussians are mapped to which level of the MG
+			CUTOFF 400 ! Cutoff in [Ry] for finest level of the MG.
+			REL_CUTOFF 40 ! Controls which gaussians are mapped to which level of the MG
 			NGRIDS 5 ! Number of grid levels in the MG
 			PROGRESSION_FACTOR 3
 		&END MGRID
@@ -78,13 +79,13 @@
 		! Lattice parameters and optional settings for
 		! creating a the CELL
 		&CELL
-			A X_LATTICE_VECTOR
-			B Y_LATTICE_VECTOR
-			C Z_LATTICE_VECTOR
+			A {X_LATTICE_VECTOR}
+			B {Y_LATTICE_VECTOR}
+			C {Z_LATTICE_VECTOR}
 			periodic NONE
 		&END CELL
 		&TOPOLOGY
-			COORD_FILE_NAME STRUCTURE_FILE
+			COORD_FILE_NAME {STRUCTURE_FILE}
 			COORD_FILE_FORMAT XYZ
 		&END TOPOLOGY
 
@@ -96,16 +97,6 @@
 			GHOST False
 			BASIS_SET TZVP-MOLOPT-GTH
 			POTENTIAL GTH-PBE-q4
-		&END KIND
-
-		! The description of this kind of atom including
-		! basis sets, element, etc.
-		&KIND O
-			ELEMENT O
-			MAGNETIZATION 0.0
-			GHOST False
-			BASIS_SET TZVP-MOLOPT-GTH
-			POTENTIAL GTH-PBE-q6
 		&END KIND
 
 		! The description of this kind of atom including
