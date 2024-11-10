@@ -16,8 +16,8 @@
 	! Parameter needed by dft programs
 	&DFT
 		MULTIPLICITY 1
-		BASIS_SET_FILE_NAME cp2k_sets/BASISSETS
-		POTENTIAL_FILE_NAME cp2k_sets/GTH_POTENTIALS
+		BASIS_SET_FILE_NAME BASISSETS
+		POTENTIAL_FILE_NAME GTH_POTENTIALS
 		UKS F ! Whether to run unrestricted Kohn Sham (i.e. spin polarized)
 
 		! Parameters needed to set up the Quickstep
@@ -34,7 +34,7 @@
 				POTENTIAL_TYPE PAIR_POTENTIAL
 				&PAIR_POTENTIAL
 					TYPE DFTD3(BJ)
-					PARAMETER_FILE_NAME cp2k_sets/dftd3.dat
+					PARAMETER_FILE_NAME dftd3.dat
 					REFERENCE_FUNCTIONAL PBE
 				&END PAIR_POTENTIAL
 			&END VDW_POTENTIAL
@@ -42,17 +42,18 @@
 
 		! Parameters needed to perform an SCF run.
 		&SCF
-			MAX_SCF 35 ! Max number of steps for an inner SCF loop
+			MAX_SCF 500 ! Max number of steps for an inner SCF loop
 			EPS_SCF {EPS_SCF} ! Convergence threshold for SCF
 			SCF_GUESS ATOMIC ! How to initialize the density matrix
 			MAX_ITER_LUMO 400 ! Iterations for solving for unoccupied levels when running OT
 			&OT
 				MINIMIZER CG
-				PRECONDITIONER FULL_SINGLE_INVERSE
+				LINESEARCH 3PNT
+				PRECONDITIONER FULL_ALL
 			&END OT
-			! Threshold for the outer loop 
+			! Threshold for the outer loop
 			&OUTER_SCF T
-				MAX_SCF 35
+				MAX_SCF 30
 				EPS_SCF {EPS_SCF}
 			&END OUTER_SCF
 		&END SCF
@@ -63,13 +64,14 @@
 		! of FFT integration points can be tailored to
 		! the degree of sharpness/diffusiveness
 		! decrease grid cutoff to fix OOM error
-		&MGRID
-			COMMENSURATE TRUE
-			CUTOFF 400 ! Cutoff in [Ry] for finest level of the MG.
-			REL_CUTOFF 40 ! Controls which gaussians are mapped to which level of the MG
-			NGRIDS 5 ! Number of grid levels in the MG
-			PROGRESSION_FACTOR 3
-		&END MGRID
+
+		! &MGRID
+		! 	COMMENSURATE TRUE
+		! 	CUTOFF 400 ! Cutoff in [Ry] for finest level of the MG.
+		! 	REL_CUTOFF 40 ! Controls which gaussians are mapped to which level of the MG
+		! 	NGRIDS 5 ! Number of grid levels in the MG
+		! 	PROGRESSION_FACTOR 3
+		! &END MGRID
 	&END DFT
 
 	! A subsystem: coordinates, topology, molecules

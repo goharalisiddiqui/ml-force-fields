@@ -34,18 +34,21 @@ if __name__ == "__main__":
     parser.add_argument('-i', dest="iteration_directory")
     # When dealing with DFT calculations of initial or distorted configurations (Path)
     parser.add_argument('-p', dest="dft_directory")
+    # Number of walkers
+    parser.add_argument('-w', dest="n_walkers", type=int, required=True)
 
     args = parser.parse_args()
 
     iteration_directory = args.iteration_directory
     dft_directory = args.dft_directory
+    walkers = args.n_walkers
 
     if dft_directory is not None:
         write_structure_file(dft_directory)
     else:
-        train_dataset = open(f"{iteration_directory}/train.xyz", "a") 
-        validate_dataset = open(f"{iteration_directory}/validate.xyz", "a") 
-        for i in range(50):
+        train_dataset = open(f"{iteration_directory}/train.xyz", "a")
+        validate_dataset = open(f"{iteration_directory}/validate.xyz", "a")
+        for i in range(walkers):
             # Path of the directory of every MD simulation
             directory_path = f"{iteration_directory}/{i}"
             write_structure_file(directory_path)

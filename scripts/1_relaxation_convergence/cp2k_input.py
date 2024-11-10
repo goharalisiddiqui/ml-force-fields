@@ -1,4 +1,3 @@
-#!/mnt/projects/sne_students/B2024-GS-Anis-MLFFs_for_MOF_Applications/.venv/bin/python
 import argparse
 
 def update_cp2k_input(input_template_path, output_path, replacements):
@@ -16,8 +15,12 @@ def update_cp2k_input(input_template_path, output_path, replacements):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Create CP2K input file')
+    # Run name
+    parser.add_argument('-r', dest="run_name", required=True)
+    # Number of walkers
+    parser.add_argument('-w', dest="n_walkers", type=int, required=True)
     # When dealing with DFT calculations inside the iterations
-    parser.add_argument('-n', dest="iteration_number")
+    parser.add_argument('-n', dest="iteration_number", required=True)
     # When dealing with DFT calculations of initial or distorted configurations (Path)
     parser.add_argument('-p', dest="dft_directory")
     # Treated as string
@@ -25,11 +28,12 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
+    run_name = args.run_name
     iteration_number = args.iteration_number
     convergence_threshold = args.convergence_threshold
     dft_directory = args.dft_directory
-
-    input_template_path = "input/Pd_cage.inp" 
+    walkers = args.n_walkers
+    input_template_path = "input/Pd_cage.inp"
 
     # Define the replacements
     replacements = {}
@@ -44,9 +48,9 @@ if __name__ == "__main__":
         update_cp2k_input(input_template_path, f"{dft_directory}/Pd_cage.inp", replacements)
 
     else:
-        iteration_directory = f"runs/{iteration_number}"
+        iteration_directory = f"runs/{run_name}/{iteration_number}"
         # Loop through all MD simulations' directories
-        for i in range(50):
+        for i in range(walkers):
             output_path = f"{iteration_directory}/{i}/Pd_cage.inp"
             replacements["{STRUCTURE_FILE}"] = f"{iteration_directory}/{i}/structure.xyz"
             update_cp2k_input(input_template_path, output_path, replacements)
