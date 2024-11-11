@@ -23,18 +23,20 @@ def length_dataset(dataset_path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Create NequIP configuration file')
-    parser.add_argument('-n', dest="iteration_number")
+    parser.add_argument('-f', required=True, dest="iteration_directory", type=str, help='Iteration directory')
+    parser.add_argument('-t', required=False, default="input/training_template.yaml", dest="template", type=str, help='Template file of the configuration')
+    parser.add_argument('-s', required=False, default="unknown", dest="system_name", type=str, help='System name.')
     args = parser.parse_args()
 
-    iteration_number = args.iteration_number
-    iteration_directory = f"runs/{iteration_number}"
-    training_template_path = "input/training_template.yaml"
-    output_path = f"{iteration_directory}/nequip_config.yaml" 
+    iteration_directory = args.iteration_directory
+    training_template_path = args.template
+    output_path = f"{iteration_directory}/nequip_config.yaml"
+    system_name = args.system_name
 
     # Define the replacements
     replacements = {}
     replacements["{DATA_DIR}"] = f"{iteration_directory}"
-    replacements["{RUN_NAME}"] = f"PalladiumCage-{iteration_number}"
+    replacements["{RUN_NAME}"] = f"{system_name}-nequip"
     replacements["{TRAIN_DATA_SET}"] = f"{iteration_directory}/train.xyz"
     replacements["{VALIDATION_DATA_SET}"] = f"{iteration_directory}/validate.xyz"
     replacements["{TRAIN_LENGTH}"] = str(length_dataset(f"{iteration_directory}/train.xyz"))

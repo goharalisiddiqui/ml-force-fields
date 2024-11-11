@@ -14,7 +14,7 @@ def create_initial_sample():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Create initial DFT structures')
     # Run name
-    parser.add_argument('-r', dest="run_name", required=True)
+    parser.add_argument('-r', dest="run_directory", required=True)
     # Number of walkers
     parser.add_argument('-n', dest="n_walkers", type=int, required=True)
     # Initial Structure
@@ -22,7 +22,7 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
-    run_name = args.run_name
+    run_directory = args.run_directory
     walkers = args.n_walkers
 
     structure = read(args.initial_structure)
@@ -31,10 +31,12 @@ if __name__ == "__main__":
 
     np.random.seed(0)
 
-    output_directory = f"runs/{run_name}/0"
+    if not os.path.exists(run_directory):
+        raise FileNotFoundError(f"CP2K_INIT_SAMPLING: {run_directory} does not exist")
+
     for i in range(walkers):
         # Add random noise
         new_structure = create_initial_sample()
-        os.makedirs(f"{output_directory}/{i}",exist_ok=True)
-        write(f"{output_directory}/{i}/structure.xyz",new_structure)
+        os.makedirs(f"{run_directory}/{i}",exist_ok=True)
+        write(f"{run_directory}/{i}/structure.xyz",new_structure)
 

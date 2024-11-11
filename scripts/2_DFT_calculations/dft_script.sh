@@ -112,30 +112,30 @@ else
     mkdir -p runs/$run_name
 fi
 
-
+run_directory="runs/$run_name/$iteration/dft"
 if [ "$iteration" -eq 0 ]; then
     echo "Creating initial directories for iteration $iteration ..."
     # Create the directory
-    mkdir runs/$run_name/$iteration
+    mkdir -p $run_directory
     # Create the initial samples
-    scripts/2_DFT_calculations/cp2k_sample_initial_config.py -r $run_name -n $walkers -i $initial_structure
+    scripts/2_DFT_calculations/cp2k_sample_initial_config.py -r $run_directory -n $walkers -i $initial_structure
 fi
 
 
 # Create input file
 echo "Creating input file for iteration $iteration ..."
-python scripts/2_DFT_calculations/cp2k_input.py -r $run_name -n "$iteration" -c "$threshold" -w "$walkers"
+python scripts/2_DFT_calculations/cp2k_input.py -r $run_directory -n "$iteration" -c "$threshold" -w "$walkers"
 
 # Run the calculations in parallel
 job_ids=()
 echo "Running DFT calculations for iteration $iteration ..."
 for i in $(seq 1 $walkers); do
     it=$((i-1))
-    job_id=$(sbatch scripts/2_DFT_calculations/dft.sh runs/$run_name/$iteration/$it | awk '{print $NF}')
+    job_id=$(sbatch scripts/2_DFT_calculations/dft.sh $run_directory/$it | awk '{print $NF}')
     job_ids+=($job_id)
 done
 waitforjobarray "${job_ids[@]}"
 
 # Extract data from the output file
 echo "Analyzing output of iteration $iteration ..."
-scripts/2_DFT_calculations/extract_data.py -i runs/$run_name/$iteration -w $walkers
+scripts/2_DFT_calculations/extract_data.py -i $run_directory -w $walkers

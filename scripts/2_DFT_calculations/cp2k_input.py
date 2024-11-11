@@ -16,7 +16,7 @@ def update_cp2k_input(input_template_path, output_path, replacements):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Create CP2K input file')
     # Run name
-    parser.add_argument('-r', dest="run_name", required=True)
+    parser.add_argument('-r', dest="run_directory", required=True)
     # Number of walkers
     parser.add_argument('-w', dest="n_walkers", type=int, required=True)
     # When dealing with DFT calculations inside the iterations
@@ -28,7 +28,7 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
-    run_name = args.run_name
+    run_directory = args.run_directory
     iteration_number = args.iteration_number
     convergence_threshold = args.convergence_threshold
     dft_directory = args.dft_directory
@@ -48,9 +48,8 @@ if __name__ == "__main__":
         update_cp2k_input(input_template_path, f"{dft_directory}/Pd_cage.inp", replacements)
 
     else:
-        iteration_directory = f"runs/{run_name}/{iteration_number}"
         # Loop through all MD simulations' directories
         for i in range(walkers):
-            output_path = f"{iteration_directory}/{i}/Pd_cage.inp"
-            replacements["{STRUCTURE_FILE}"] = f"{iteration_directory}/{i}/structure.xyz"
+            output_path = f"{run_directory}/{i}/Pd_cage.inp"
+            replacements["{STRUCTURE_FILE}"] = f"{run_directory}/{i}/structure.xyz"
             update_cp2k_input(input_template_path, output_path, replacements)
