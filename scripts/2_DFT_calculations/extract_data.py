@@ -38,44 +38,38 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Extract data from CP2K output files and write them in XYZ format')
     # When dealing with DFT calculations inside the iterations (Path)
     parser.add_argument('-i', dest="iteration_directory")
-    # When dealing with DFT calculations of initial or distorted configurations (Path)
-    parser.add_argument('-p', dest="dft_directory")
-    # Number of walkers
-    parser.add_argument('-w', dest="n_walkers", type=int, required=True)
     # Train proportion
     parser.add_argument('-t', dest="train_prop", type=float, required=False, help="Proportion of the data to be used for training")
 
     args = parser.parse_args()
 
-    iteration_directory = args.iteration_directory
-    dft_directory = args.dft_directory
-    walkers = args.n_walkers
+    dft_directory = args.iteration_directory + "/dft"
+    mlff_directory = args.iteration_directory + "/mlff"
     train_prop = args.train_prop
 
-    if dft_directory is not None:
-        write_structure_file(dft_directory)
-    else:
-        dataset = []
-        for i in range(walkers):
-            # Path of the directory of every MD simulation
-            directory_path = f"{iteration_directory}/{i}"
-            if os.path.exists(f"{directory_path}/output.out"):
-                if write_structure_file(directory_path):
-                    with open(f"{directory_path}/structure.xyz", 'r') as structure_file:
-                        dataset.append(structure_file.read())
-            else:
-                print(f"EXTRACT_DATA: Output file for iteration {i} not found. Continuing to the next iteration.")
-        train_prop = 0.9
-        train_size = int(train_prop * len(dataset))
-        val_size = len(dataset) - train_size
-        print(f"EXTRACT_DATA: Extracted {len(dataset)} frames from {walkers} walkers. Splitting into {train_size} training and {val_size} validation frames.")
+    dataset = []
+    i=0
+    while os.path.exists(f"{dft_directory}/{i}"):
+        # Path of the directory of every MD simulation
+        directory_path = f"{dft_directory}/{i}"
+        if os.path.exists(f"{directory_path}/output.out"):
+            if write_structure_file(directory_path):
+                with open(f"{directory_path}/structure.xyz", 'r') as structure_file:
+                    dataset.append(structure_file.read())
+        else:
+            print(f"EXTRACT_DATA: Output file for iteration {i} not found. Continuing to the next iteration.")
+        i+=1
+    train_prop = 0.9
+    train_size = int(train_prop * len(dataset))
+    val_size = len(dataset) - train_size
+    print(f"EXTRACT_DATA: Extracted {len(dataset)} frames from {i} runs. Splitting into {train_size} training and {val_size} validation frames.")
 
-        with open(f"{iteration_directory}/train.xyz", "a") as train_dataset:
-            for frame in dataset[:train_size]:
-                train_dataset.write(frame)
+    with open(f"{mlff_directory}/train.xyz", "a") as train_dataset:
+        for frame in dataset[:train_size]:
+            train_dataset.write(frame)
 
-        with open(f"{iteration_directory}/validate.xyz", "a") as validate_dataset:
-            for frame in dataset[train_size:]:
-                validate_dataset.write(frame)
+    with open(f"{mlff_directory}/validate.xyz", "a") as validate_dataset:
+        for frame in dataset[train_size:]:
+            validate_dataset.write(frame)
 
-        print(f"EXTRACT_DATA: Data extraction complete. Training and validation datasets written to {iteration_directory}/train.xyz and {iteration_directory}/validate.xyz respectively.")
+    print(f"EXTRACT_DATA: Data extraction complete. Training and validation datasets written to {mlff_directory}/train.xyz and {mlff_directory}/validate.xyz respectively.")

@@ -22,12 +22,12 @@ fix 4 all recenter INIT INIT INIT
 thermo_style custom step cpu pe ke etotal temp density press vol
 thermo 10
 
-dump myDump all atom 10 ${WORKDIR}/lammps.traj
+dump myDump all atom 10 ${WORKDIR}/lammps.traj # Timestep should match that of the plumed file
 
 velocity all create 600 ${SEED}
 
 neighbor 1.0 bin
 neigh_modify delay 5 every 1
 
-run 2000
+run 200000 # 2000 steps are 1 ps
 write_dump all custom ${WORKDIR}/output.dump id type x y z fx fy fz

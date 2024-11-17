@@ -102,9 +102,11 @@ elif [ ! -f $run_directory/validate.xyz ]; then
     exit 1
 fi
 
+run_tag="$system_name-$run_name-$iteration"
 # Write the configuration file
-scripts/3_Training/nequip_config.py -f $run_directory -s $system_name
+scripts/3_Training/nequip_config.py -f $run_directory -s $run_tag
 
 # Perform the training
-job_id=$(sbatch scripts/3_Training/train.sh $run_directory $system_name | awk '{print $NF}')
-waitforjob $job_id
+job_id=$(sbatch --output $run_directory/training.log scripts/3_Training/train.sh $run_directory $system_name $run_tag | awk '{print $NF}')
+echo "Training Job submitted with id $job_id"
+# waitforjob $job_id

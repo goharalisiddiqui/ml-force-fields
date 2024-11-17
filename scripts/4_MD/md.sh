@@ -1,7 +1,7 @@
 #!/bin/bash
 
 #SBATCH --partition=zencloud
-#SBATCH --ntasks=4
+#SBATCH --ntasks=1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=20G
 #SBATCH --time=3:00:00
@@ -62,9 +62,14 @@ module load lammps/20240207-plumed
 # echo "MLFF file: $mlff_file"
 # echo "Seed: $seed"
 
+export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 # Run the simulation
-srun -n $SLURM_NTASKS lmp -i input/input.lammps \
+lmp -i input/input.lammps \
     -var WORKDIR $walker_directory \
     -var PATH_NEQUIP $mlff_file \
     -var SEED $seed \
     -l $walker_directory/lammps.log
+
+
+# lmp -i input/input.lammps -var WORKDIR runs/run4/0/md/0/ -var PATH_NEQUIP runs/run4/0/mlff/mlff_Pd-cage_deployed.pth -var SEED 42
+

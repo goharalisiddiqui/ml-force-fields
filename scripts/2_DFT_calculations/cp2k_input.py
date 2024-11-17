@@ -1,4 +1,5 @@
 import argparse
+import os
 
 def update_cp2k_input(input_template_path, output_path, replacements):
     # Read the input template file
@@ -17,8 +18,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Create CP2K input file')
     # Run name
     parser.add_argument('-r', dest="run_directory", required=True)
-    # Number of walkers
-    parser.add_argument('-w', dest="n_walkers", type=int, required=True)
     # When dealing with DFT calculations inside the iterations
     parser.add_argument('-n', dest="iteration_number", required=True)
     # When dealing with DFT calculations of initial or distorted configurations (Path)
@@ -32,7 +31,6 @@ if __name__ == "__main__":
     iteration_number = args.iteration_number
     convergence_threshold = args.convergence_threshold
     dft_directory = args.dft_directory
-    walkers = args.n_walkers
     input_template_path = "input/Pd_cage.inp"
 
     # Define the replacements
@@ -48,8 +46,10 @@ if __name__ == "__main__":
         update_cp2k_input(input_template_path, f"{dft_directory}/Pd_cage.inp", replacements)
 
     else:
-        # Loop through all MD simulations' directories
-        for i in range(walkers):
+        i=0
+        while os.path.exists(f"{run_directory}/{i}"):
             output_path = f"{run_directory}/{i}/Pd_cage.inp"
-            replacements["{STRUCTURE_FILE}"] = f"{run_directory}/{i}/structure.xyz"
+            replacements["{STRUCTURE_FILE}"] = f"structure.xyz"
             update_cp2k_input(input_template_path, output_path, replacements)
+            i+=1
+
