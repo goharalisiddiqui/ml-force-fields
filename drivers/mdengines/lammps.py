@@ -6,6 +6,8 @@ from ase.io.proteindatabank import write_proteindatabank
 from io import StringIO
 from driverutils.slurm import slurm_driver
 from io_coordinates import *
+from time import sleep
+from typing import Callable
 
 
 class lammps_driver:
@@ -58,7 +60,7 @@ class lammps_driver:
             output = ase_to_xyz(data)
         self.data_files[dest] = output.getvalue().split("\n")
         
-        print(f"LAMMMPS {self.run_name}: Added data file {source} as {dest}") if self.verbose else None
+        print(f"LAMMPS {self.run_name}: Added data file {source} as {dest}") if self.verbose else None
 
 
     def add_aux_files(self, source, dest):
@@ -152,17 +154,49 @@ class lammps_driver:
         self.slurm_job.add_module("lammps/20240207-plumed")
         self.slurm_job.add_command("lmp -i lammps.in")
         self.slurm_job.write_slurm()
-        # self.slurm_job.submit_slurm()
-    
-    def status(self):
-        if self.slurm_job is None:
-            return "Initialized"
-        return self.slurm_job.check_status()
+        job_id = self.slurm_job.submit_slurm()
+        print(f"LAMMPS {self.run_name}: Submitted LAMMPS job with job ID {job_id}") if self.verbose else None
     
     def check_status(self):
-        if self.run_id is None:
-            raise ValueError(f"LAMMPS {self.run_name}: No run ID found.")
-        return self.slurm_job.check_status(self.run_id)
+        if self.slurm_job is None:
+            return self.status
+        self.status = self.slurm_job.check_status()
+        return self.status
+    
+    def is_job_running(self):
+        return self.check_status() in ["PENDING", "RUNNING"]
+    
+    def monitor_from_file(self, filename, column_index : int, cancel_criteria: Callable, interval=5):
+        elapsed_time = 0
+        if not self.is_job_running():
+            raise ValueError(f"CP2K {self.run_name}: Slurm job not running. Status is {self.status}")
+        filepath = os.path.join(self.run_dir, filename)
+        if not os.path.exists(filepath):
+            print(f"LAMMPS {self.run_name}: LAMMPS Waiting for file {filename} to appear...")
+            while not os.path.exists(filepath) and self.is_job_running():
+                sleep(interval)
+                elapsed_time += interval
+        elapsed_time = 0
+        print(f"LAMMPS {self.run_name}: LAMMPS Monitoring file {filename}...")
+        while True:
+            with open(filepath, 'r') as f:
+                line = f.readlines()
+            if len(line) < 2:
+                sleep(interval)
+                elapsed_time += interval
+                continue
+            last_line = line[-1]
+            if len(last_line.split()) < column_index:
+                sleep(interval)
+                elapsed_time += interval
+                continue
+            if cancel_criteria(float(last_line.split()[column_index])):
+                break
+        self.slurm_job.cancel_job()
+        print(f"LAMMPS {self.run_name}: LAMMPS job cancelled via monitoring file {filename}.")
+            
+        
+            
         
         
         

@@ -14,7 +14,7 @@ mass 3  106.42
 mass 4  14.0067
 group all type 1 2 3 4
 
-fix 1 all plumed plumedfile plumet.dat outfile plumed.out # Use plumed
+fix 1 all plumed plumedfile plumed.dat outfile plumed.out # Use plumed
 fix 2 all langevin 600 600 0.1 ${SEED}
 fix 3 all nve
 fix 4 all recenter INIT INIT INIT

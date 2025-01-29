@@ -1,11 +1,13 @@
 import argparse
 import os
+import numpy as np
 from ase.io import read as ase_read
 from ase.io.lammpsdata import write_lammps_data
 from ase.io.proteindatabank import write_proteindatabank
 from io import StringIO
 from driverutils.slurm import slurm_driver
 from io_coordinates import *
+from pymatgen.io.cp2k.outputs import Cp2kOutput
 
 
 class cp2k_driver:
@@ -37,11 +39,30 @@ class cp2k_driver:
         self.run_dir = run_dir
         print(f"CP2K {self.run_name}: Set run directory to {run_dir}")
     
-    def add_coordinates_file(self, source : str, dest: str, extra_info=None):
+    def add_coordinates_file(self, source : str, dest: str, extra_info=None, perturb=None):
+        dest = str(dest)
+        data = self.read_coordinates_file(source)
+        
+        if len(data) > 1:
+            print(f"CP2K {self.run_name}: Warning: Multiple frames found in coordinates file {source}. Using the first frame.")
+        data = data[0]
+        
+        if perturb is not None:
+            data.set_positions(data.get_positions() + np.random.uniform(-perturb, perturb, data.get_positions().shape))
+        
+        if dest.endswith(".lammps"):
+            output = ase_to_lammpsdata(data, extra_info)
+        elif dest.endswith(".pdb"):
+            output = ase_to_pdb(data)
+        elif dest.endswith(".xyz"):
+            output = ase_to_xyz(data)
+        self.data_files[dest] = output.getvalue().split("\n")
+        
+        print(f"CP2K {self.run_name}: Added coordinates file {source} as {dest}") if self.verbose else None
+        
+    def read_coordinates_file(self, source : str, extra_info=None):
         if not os.path.exists(source):
             raise FileNotFoundError(f"CP2K {self.run_name}: File {source} not found.")
-        dest = str(dest)
-        
         if source.endswith(".lammps"):
             data = lammpsdata_to_ase(source)
         elif source.endswith(".pdb"):
@@ -50,20 +71,7 @@ class cp2k_driver:
             data = xyz_to_ase(source)
         else:
             raise ValueError(f"CP2K {self.run_name}: Unsupported file type for {source}")
-        if len(data) > 1:
-            print(f"CP2K {self.run_name}: Warning: Multiple frames found in coordinates file {source}. Using the first frame.")
-        data = data[0]
-        
-        if dest.endswith(".lammps"):
-            output = ase_to_lammpsdata(data, extra_info)
-            self.data_files[dest] = output.getvalue().split("\n")
-        elif dest.endswith(".pdb"):
-            output = ase_to_pdb(data)
-        elif dest.endswith(".xyz"):
-            output = ase_to_xyz(data)
-        self.data_files[dest] = output.getvalue().split("\n")
-        
-        print(f"CP2K {self.run_name}: Added coordinates file {source} as {dest}") if self.verbose else None
+        return data
 
     def add_aux_files(self, source, dest):
         if not os.path.exists(source):
@@ -166,15 +174,67 @@ class cp2k_driver:
         self.slurm_job.write_slurm()
         # self.slurm_job.submit_slurm()
     
-    def status(self):
-        if self.slurm_job is None:
-            return "Initialized"
-        return self.slurm_job.check_status()
-    
     def check_status(self):
-        if self.run_id is None:
-            raise ValueError(f"CP2K {self.run_name}: No run ID found.")
-        return self.slurm_job.check_status(self.run_id)
+        if self.slurm_job is None:
+            return self.status
+        self.status = self.slurm_job.check_status()
+        return self.status
+    
+    def is_job_running(self):
+        return self.check_status() in ["PENDING", "RUNNING"]
+    
+    def write_final_singlepoint(self, dest, source_structure = "structure.xyz"):
+        if not dest.startswith("/"):
+            raise ValueError(f"CP2K {self.run_name}: Destination file must be an absolute path.")
+        self.check_status()
+        # if self.status != "Completed":
+        #     print(f"CP2K {self.run_name}: Job not finished. Skipping.")
+        #     return
+        if not os.path.exists(f"{self.run_dir}/cp2k.out"):
+            print(f"CP2K {self.run_name}: Output file not found. Skipping.")
+            return
+        output = Cp2kOutput(f"{self.run_dir}/cp2k.out")
+        try:
+            output.ran_successfully()
+        except:
+            print(f"CP2K {self.run_name}: Output file not found. Skipping.")
+        output.parse_energies()
+        output.parse_forces()
+        # Extract the atoms and their positions
+        if not source_structure.startswith("/"):
+            source_structure = os.path.join(self.run_dir, source_structure)
+        if not os.path.exists(source_structure):
+            raise FileNotFoundError(f"CP2K {self.run_name}: File {source_structure} not found.")
+        structure = self.read_coordinates_file(f"{self.run_dir}/{source_structure}")[0]
+
+        forces = np.squeeze(output.data["forces"])
+        final_energy = output.final_energy
+
+        # Unit conversion
+        forces = forces * 51.422086190832  # Hartree/bohr to eV/Angstrom
+        final_energy = final_energy * 27.211386245988  # Hartree to eV
+
+        structure.info["total_energy"] = final_energy
+        structure.set_array("forces", forces)
+
+        # Write the XYZ file
+        if dest.endswith(".lammps"):
+            output = ase_to_lammpsdata(structure)
+        elif dest.endswith(".pdb"):
+            output = ase_to_pdb(structure)
+        elif dest.endswith(".xyz"):
+            output = ase_to_xyz(structure)
+            
+        output = output.getvalue().split("\n")
+        
+        dest_dir = os.path.dirname(dest)
+        if not os.path.exists(dest_dir):
+            os.makedirs(dest_dir)
+        with open(dest, 'w') as f:
+            f.writelines([line + "\n" for line in output])
+            print(f"CP2K {self.run_name}: Wrote final structure to {dest}") if self.verbose else None
+        
+        
         
         
         

@@ -18,8 +18,8 @@ def ase_to_lammpsdata(atoms, extra_info=None):
     if extra_info is None:
         write_lammps_data(ofile, atoms)
     else:
-        if "spec_order" not in extra_info:
-            print("UTILS: Warning: spec_order not found in extra_info. Writing LAMMPS data file without spec_order. This can lead to discrepancies in the atom order.")
+        if "specorder" not in extra_info:
+            print("UTILS: Warning: specorder not found in extra_info. Writing LAMMPS data file without spec_order. This can lead to discrepancies in the atom order.")
         write_lammps_data(ofile, atoms, **extra_info)
     return ofile
 

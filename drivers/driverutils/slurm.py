@@ -9,7 +9,7 @@ class slurm_driver:
         self.run_dir = run_dir
         self.slurm_filename = 'slurm.sh'
         self.slurm_config = {}
-        self.slurm_config['job_name'] = job_name
+        self.slurm_config['job-name'] = job_name
         self.slurm_config['output'] = 'slurm.out'
         self.slurm_config['error'] = 'slurm.err'
         self.slurm_config['nodes'] = 1
@@ -72,23 +72,40 @@ class slurm_driver:
             raise ValueError(f"SLURM: SLURM configuration not complete. \
                 Missing values are {[x for x in self.slurm_config.keys() if self.slurm_config[x] is None]}")
         self.write_slurm()
-        os.system(f"sbatch {self.slurm_filename}")
-        proc = subprocess.Popen(["sbatch", f"{self.slurm_filename}"], stdout=subprocess.PIPE, shell=True)
+        
+        proc = subprocess.Popen(["sbatch", "slurm.sh"], stdout=subprocess.PIPE, cwd=self.run_dir)
         (out, err) = proc.communicate()
         if err is not None:
             raise RuntimeError(f"SLURM: Error submitting job {self.job_name} to SLURM.")
         self.job_id = out.decode().split(" ")[-1]
+        if self.job_id.endswith("\n"):
+            self.job_id = self.job_id[:-1]
         return self.job_id
     
     def check_status(self):
         if self.job_id is None:
             raise ValueError("SLURM: Job ID not set. Cannot check status.")
-        proc = subprocess.Popen(["squeue", "-j", self.job_id], stdout=subprocess.PIPE, shell=True)
+        proc = subprocess.Popen(["scontrol", "show", "job", "-o", self.job_id], stdout=subprocess.PIPE)
         (out, err) = proc.communicate()
         if err is not None:
             raise RuntimeError(f"SLURM: Error checking status of job {self.job_id}.")
-        status = out.decode().split("\n")[1].split()[4]
-        return status
+        out = out.decode().split()
+        info = {}
+        for item in out:
+            key, value = item.split("=")
+            info[key] = value
+        if 'JobState' not in info:
+            raise ValueError(f"SLURM: Error checking status of job {self.job_id}.")
+        return info['JobState']
+        
+    def cancel_job(self):
+        if self.job_id is None:
+            raise ValueError("SLURM: Job ID not set. Cannot cancel job.")
+        proc = subprocess.Popen(["scancel", self.job_id], stdout=subprocess.PIPE)
+        (out, err) = proc.communicate()
+        if err is not None:
+            raise RuntimeError(f"SLURM: Error cancelling job {self.job_id}.")
+        return out.decode().strip()
         
     
     
