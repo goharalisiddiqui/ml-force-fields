@@ -1,4 +1,3 @@
-#!/mnt/projects/sne_students/B2024-GS-Anis-MLFFs_for_MOF_Applications/.venv/bin/python
 import argparse
 
 def write_configuration_file(training_template_path, output_path, replacements):

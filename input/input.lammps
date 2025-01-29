@@ -3,10 +3,10 @@ atom_style atomic
 boundary f f f
 
 newton off
-read_data ${WORKDIR}/data.lammps
+read_data data.lammps
 
 pair_style nequip
-pair_coeff * * ${PATH_NEQUIP} H C Pd N
+pair_coeff * * ${MODEL_NEQUIP} H C Pd N
 timestep 0.0005 #0.5fs timestep
 mass 1  1.00784
 mass 2  12.011
@@ -14,7 +14,7 @@ mass 3  106.42
 mass 4  14.0067
 group all type 1 2 3 4
 
-fix 1 all plumed plumedfile ${WORKDIR}/plumed.dat outfile ${WORKDIR}/plumed.out # Use plumed
+fix 1 all plumed plumedfile plumet.dat outfile plumed.out # Use plumed
 fix 2 all langevin 600 600 0.1 ${SEED}
 fix 3 all nve
 fix 4 all recenter INIT INIT INIT
@@ -22,7 +22,7 @@ fix 4 all recenter INIT INIT INIT
 thermo_style custom step cpu pe ke etotal temp density press vol
 thermo 10
 
-dump myDump all atom 10 ${WORKDIR}/lammps.traj # Timestep should match that of the plumed file
+dump myDump all atom 10 lammps.traj # Timestep should match that of the plumed file
 
 velocity all create 600 ${SEED}
 
@@ -30,4 +30,4 @@ neighbor 1.0 bin
 neigh_modify delay 5 every 1
 
 run 200000 # 2000 steps are 1 ps
-write_dump all custom ${WORKDIR}/output.dump id type x y z fx fy fz
+write_dump all custom output.dump id type x y z fx fy fz
