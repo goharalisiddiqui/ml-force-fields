@@ -21,7 +21,12 @@ def ase_to_lammpsdata(atoms, extra_info=None):
         if "specorder" not in extra_info:
             print("UTILS: Warning: specorder not found in extra_info. Writing LAMMPS data file without spec_order. This can lead to discrepancies in the atom order.")
         write_lammps_data(ofile, atoms, **extra_info)
-    return ofile
+    return ofile.getvalue()
+
+def lammpsdump_to_ase(traj_file):
+    if not os.path.exists(traj_file):
+        raise FileNotFoundError(f"File {traj_file} not found.")
+    return ase_read(traj_file, format="lammps-dump-text", index=':')
 
 def pdb_to_ase(pdb_file):
     if not os.path.exists(pdb_file):
@@ -49,7 +54,7 @@ def pdb_to_ase(pdb_file):
 def ase_to_pdb(atoms):
     ofile = StringIO()
     write_proteindatabank(ofile, atoms)
-    return ofile
+    return ofile.getvalue()
 
 def xyz_to_ase(xyz_file):
     if not os.path.exists(xyz_file):
@@ -62,4 +67,4 @@ def ase_to_xyz(atoms):
         write_extxyz(ofile, atoms)
     else:
         write_extxyz(ofile, [atoms])
-    return ofile
+    return ofile.getvalue()

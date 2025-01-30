@@ -1,5 +1,5 @@
-root: {DATA_DIR}
-run_name: {RUN_NAME}
+root: ${DATA_DIR}
+run_name: ${RUN_NAME}
 seed: 119                                                                       
 dataset_seed: 419                                                              
 append: true                                                                   
@@ -45,7 +45,7 @@ use_sc: true
 
 #Dataset
 dataset: ase
-dataset_file_name: {TRAIN_DATA_SET}
+dataset_file_name: ${TRAIN_DATA_SET}
 ase_args:
   format: extxyz
 include_keys:
@@ -64,8 +64,6 @@ chemical_symbol_to_type:
   Pd: 2 
   N: 3
 
-validation_dataset: ase
-validation_dataset_file_name: {VALIDATION_DATA_SET} 
 
 # logging
 wandb: true                                                                       
@@ -79,8 +77,8 @@ save_checkpoint_freq: -1
 save_ema_checkpoint_freq: -1                                                       
 
 # training
-n_train: {TRAIN_LENGTH}                                                                    
-n_val: {VALIDATE_LENGTH}                                                                     
+n_train: 90%                                                                    
+n_val: 10%                                                                     
 learning_rate: 0.005                                                            
 batch_size: 5                                                                 
 validation_batch_size: 5                                                        

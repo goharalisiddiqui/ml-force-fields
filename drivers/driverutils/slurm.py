@@ -19,9 +19,13 @@ class slurm_driver:
         self.slurm_config['mem'] = mem
         
         self.job_id = None
+        self.preamble = []
         self.modules = []
         self.commands = []
         self.env_vars = {}
+    
+    def add_preamble(self, line):
+        self.preamble.append(line)
     
     def add_module(self, module):
         self.modules.append(module)
@@ -51,6 +55,10 @@ class slurm_driver:
             f.write('\n')
             for key, value in self.slurm_config.items():
                 f.write(f"#SBATCH --{key}={value}\n")
+            f.write('\n')
+            
+            for line in self.preamble:
+                f.write(f"{line}\n")
             f.write('\n')
             
             for module in self.modules:
@@ -92,7 +100,12 @@ class slurm_driver:
         out = out.decode().split()
         info = {}
         for item in out:
-            key, value = item.split("=")
+            splititem = item.split("=")
+            if len(splititem) > 2:
+                key = splititem[0]
+                value = "=".join(splititem[1:])
+            else:
+                key, value = item.split("=")
             info[key] = value
         if 'JobState' not in info:
             raise ValueError(f"SLURM: Error checking status of job {self.job_id}.")

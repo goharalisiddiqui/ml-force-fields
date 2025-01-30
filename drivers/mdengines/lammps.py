@@ -1,11 +1,7 @@
-import argparse
 import os
-from ase.io import read as ase_read
-from ase.io.lammpsdata import write_lammps_data
-from ase.io.proteindatabank import write_proteindatabank
-from io import StringIO
 from driverutils.slurm import slurm_driver
 from io_coordinates import *
+from io_misc import *
 from time import sleep
 from typing import Callable
 
@@ -53,12 +49,12 @@ class lammps_driver:
         
         if dest.endswith(".lammps"):
             output = ase_to_lammpsdata(data, extra_info)
-            self.data_files[dest] = output.getvalue().split("\n")
+            self.data_files[dest] = output.split("\n")
         elif dest.endswith(".pdb"):
             output = ase_to_pdb(data)
         elif dest.endswith(".xyz"):
             output = ase_to_xyz(data)
-        self.data_files[dest] = output.getvalue().split("\n")
+        self.data_files[dest] = output.split("\n")
         
         print(f"LAMMPS {self.run_name}: Added data file {source} as {dest}") if self.verbose else None
 
@@ -142,7 +138,7 @@ class lammps_driver:
         if self.status == "Initialized":
             self.create_run_dir()
         if not self.status == "Created":
-            print(f"LAMMPS {self.run_name}: Run already created. Skipping.")
+            print(f"LAMMPS {self.run_name}: Running already. Skipping.")
             return
         self.write_data_files()
         self.write_aux_files()
@@ -151,11 +147,13 @@ class lammps_driver:
         print(f"LAMMPS {self.run_name}: Wrote input script to {self.run_dir}/lammps.in")
         self.slurm_job = slurm_driver(self.run_name, self.run_dir,
                                               partition="zencloud", time="3:00:00", mem="20G")
+        self.slurm_job.add_preamble("conda deactivate || true")
         self.slurm_job.add_module("lammps/20240207-plumed")
         self.slurm_job.add_command("lmp -i lammps.in")
         self.slurm_job.write_slurm()
-        job_id = self.slurm_job.submit_slurm()
-        print(f"LAMMPS {self.run_name}: Submitted LAMMPS job with job ID {job_id}") if self.verbose else None
+        
+        # job_id = self.slurm_job.submit_slurm()
+        # print(f"LAMMPS {self.run_name}: Submitted LAMMPS job with job ID {job_id}") if self.verbose else None
     
     def check_status(self):
         if self.slurm_job is None:
@@ -164,7 +162,7 @@ class lammps_driver:
         return self.status
     
     def is_job_running(self):
-        return self.check_status() in ["PENDING", "RUNNING"]
+        return self.check_status() in ["PENDING", "RUNNING", "COMPLETING"]
     
     def monitor_from_file(self, filename, column_index : int, cancel_criteria: Callable, interval=5):
         elapsed_time = 0
@@ -178,7 +176,7 @@ class lammps_driver:
                 elapsed_time += interval
         elapsed_time = 0
         print(f"LAMMPS {self.run_name}: LAMMPS Monitoring file {filename}...")
-        while True:
+        while self.is_job_running():
             with open(filepath, 'r') as f:
                 line = f.readlines()
             if len(line) < 2:
@@ -191,15 +189,93 @@ class lammps_driver:
                 elapsed_time += interval
                 continue
             if cancel_criteria(float(last_line.split()[column_index])):
+                self.slurm_job.cancel_job()
+                print(f"LAMMPS {self.run_name}: LAMMPS job cancelled via monitoring file {filename}.") if self.verbose else None
                 break
-        self.slurm_job.cancel_job()
-        print(f"LAMMPS {self.run_name}: LAMMPS job cancelled via monitoring file {filename}.")
             
+    def check_from_file(self, filename, column_index : int, cancel_criteria: Callable):
+        if not self.is_job_running():
+            return
+        filepath = os.path.join(self.run_dir, filename)
+        if not os.path.exists(filepath):
+            return
+        with open(filepath, 'r') as f:
+            line = f.readlines()
+        if len(line) < 2:
+            return
+        last_line = line[-1]
+        if len(last_line.split()) < column_index:
+            return
+        if cancel_criteria(float(last_line.split()[column_index])):
+            self.slurm_job.cancel_job()
+            print(f"LAMMPS {self.run_name}: LAMMPS job cancelled via monitoring file {filename}.") if self.verbose else None
         
             
+    def create_fail_frame(self, method, save_pdb=False, **kwargs):
+        # if not self.status == "COMPLETED":
+        #     return False
+        if not os.path.exists(f"{self.run_dir}/lammps.traj"):
+            raise FileNotFoundError(f"LAMMPS {self.run_name}: Completed LAMMPS trajectory file not found.")
         
-        
-        
+        if method == "COLVAR":
+            colvar_file = kwargs.get("colvar_file", "COLVAR")
+            if not os.path.exists(f"{self.run_dir}/{colvar_file}"):
+                raise FileNotFoundError(f"LAMMPS {self.run_name}: Tried to create fail frame by COLVAR method but colvar file {self.run_dir}/{colvar_file} not found.")
+
+            kwargs = kwargs if kwargs is not None else {}
+            metric = kwargs.get("metric", "CV")
+            threshold = kwargs.get("threshold", 0.5)
+            
+            metric_values = plumed_outfile_reader(f"{self.run_dir}/{colvar_file}", columns=[metric])
+            
+            traj = lammpsdump_to_ase(f"{self.run_dir}/lammps.traj")
+            
+            
+            # Atomic number correction # FIXME
+            for frame in traj:
+                elem_dict = {'1': 1, '2': 6, '3': 46, '4': 7}
+                atns = frame.get_atomic_numbers()
+                correct_atn = [elem_dict[str(elem)] for elem in atns]
+                frame.set_atomic_numbers(correct_atn)
+            
+            if save_pdb:
+                pdbtraj = ase_to_pdb(traj)
+                with open(f"{self.run_dir}/traj.pdb", 'w') as f:
+                    f.write(pdbtraj)
+                print(f"LAMMPS {self.run_name}: Created pdb trajectory at {self.run_dir}/traj.pdb") if self.verbose else None
+                
+            
+            
+            if  len(metric_values) != len(traj):
+                print(f"LAMMPS {self.run_name}: Number of frames in the trajectory file and the COLVAR file do not match. Will trim the trajectory file.")
+                traj = traj[:len(metric_values)]
+            
+            fail_frame_timestamp = metric_values[metric_values[metric] > threshold]
+            if len(fail_frame_timestamp) == 0:
+                print(f"LAMMPS {self.run_name}: No frame failed the threshold {threshold}. Taking last frame.")
+                fail_frame_timestamp = metric_values.index[-1]
+            else:
+                fail_frame_timestamp = fail_frame_timestamp.index[0]
+            
+            fail_frame_id = metric_values.index.get_loc(fail_frame_timestamp)
+            fail_frame = traj[fail_frame_id]
+            
+            
+            
+            fail_xyz = ase_to_xyz(fail_frame)
+            with open(f"{self.run_dir}/fail_frame.xyz", 'w') as f:
+                f.write(fail_xyz)
+            print(f"LAMMPS {self.run_name}: Created fail frame at {self.run_dir}/fail_frame.xyz") if self.verbose else None
+        else:
+            raise ValueError(f"LAMMPS {self.run_name}: Method {method} not recognized.")
+            
+            
+    def get_fail_frame_path(self):
+        ffpath = f"{self.run_dir}/fail_frame.xyz"
+        if not os.path.exists(ffpath):
+            raise FileNotFoundError(f"LAMMPS {self.run_name}: Fail frame not found at {ffpath}")
+        return ffpath
+            
             
             
         

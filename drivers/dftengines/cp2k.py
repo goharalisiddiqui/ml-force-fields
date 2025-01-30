@@ -56,7 +56,7 @@ class cp2k_driver:
             output = ase_to_pdb(data)
         elif dest.endswith(".xyz"):
             output = ase_to_xyz(data)
-        self.data_files[dest] = output.getvalue().split("\n")
+        self.data_files[dest] = output.split("\n")
         
         print(f"CP2K {self.run_name}: Added coordinates file {source} as {dest}") if self.verbose else None
         
@@ -181,13 +181,15 @@ class cp2k_driver:
         return self.status
     
     def is_job_running(self):
-        return self.check_status() in ["PENDING", "RUNNING"]
+        return self.check_status() in ["PENDING", "RUNNING", "COMPLETING"]
     
     def write_final_singlepoint(self, dest, source_structure = "structure.xyz"):
-        if not dest.startswith("/"):
-            raise ValueError(f"CP2K {self.run_name}: Destination file must be an absolute path.")
-        self.check_status()
-        # if self.status != "Completed":
+        if '/' not in dest:
+            dest = os.path.join(self.run_dir, dest)
+        elif not dest.startswith("/"):
+            raise ValueError(f"CP2K {self.run_name}: Destination file must be an absolute path or a filename to be stored in the iteration directory itself.")
+        # self.check_status()
+        # if self.status != "COMPLETED":
         #     print(f"CP2K {self.run_name}: Job not finished. Skipping.")
         #     return
         if not os.path.exists(f"{self.run_dir}/cp2k.out"):
@@ -205,7 +207,7 @@ class cp2k_driver:
             source_structure = os.path.join(self.run_dir, source_structure)
         if not os.path.exists(source_structure):
             raise FileNotFoundError(f"CP2K {self.run_name}: File {source_structure} not found.")
-        structure = self.read_coordinates_file(f"{self.run_dir}/{source_structure}")[0]
+        structure = self.read_coordinates_file(source_structure)[0]
 
         forces = np.squeeze(output.data["forces"])
         final_energy = output.final_energy
@@ -225,7 +227,7 @@ class cp2k_driver:
         elif dest.endswith(".xyz"):
             output = ase_to_xyz(structure)
             
-        output = output.getvalue().split("\n")
+        output = output.split("\n")
         
         dest_dir = os.path.dirname(dest)
         if not os.path.exists(dest_dir):
