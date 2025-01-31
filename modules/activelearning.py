@@ -270,13 +270,13 @@ class ActiveLearningMLFFIteration:
             dft_replica.run()
         self.status = "DFT"
         print(f"Active Learning {self.iter_name}: Waiting for DFT calculations...") if self.verbose else None
-        # self.wait_for_runs(self.dft)
-        # if not self.check_all_completed(self.dft):
-        #     raise RuntimeError(f"Active Learning {self.iter_name}: DFT calculations did not complete successfully.")
+        self.wait_for_runs(self.dft)
+        if not self.check_all_completed(self.dft):
+            raise RuntimeError(f"Active Learning {self.iter_name}: DFT calculations did not complete successfully.")
         
         for dft_replica in self.dft:
             # for debug purposes
-            shutil.copyfile("debug_sample/dft/6/output.out", f"{dft_replica.run_dir}/cp2k.out")
+            # shutil.copyfile("debug_sample/dft/6/output.out", f"{dft_replica.run_dir}/cp2k.out")
             ##
             dft_replica.write_final_singlepoint(dest="final_structure.xyz", source_structure = "structure.xyz")
             self.mlff.add_training_frame(frame_file=f"{dft_replica.run_dir}/final_structure.xyz")
@@ -285,25 +285,25 @@ class ActiveLearningMLFFIteration:
         self.status = "MLFF"
         print(f"Active Learning {self.iter_name}: Waiting for MLFF Training...") if self.verbose else None
         # for debug purposes
-        shutil.copyfile("debug_sample/mlff/mlff_Pd-cage_deployed.pth", f"{self.mlff.run_dir}/mlff_deployed.pth")
+        # shutil.copyfile("debug_sample/mlff/mlff_Pd-cage_deployed.pth", f"{self.mlff.run_dir}/mlff_deployed.pth")
         ##
-        # self.wait_for_runs([self.mlff])
-        # self.check_all_completed([self.mlff])
+        self.wait_for_runs([self.mlff])
+        self.check_all_completed([self.mlff])
 
         for md_replica in self.md:
             md_replica.run()
             # for debug purposes
-            shutil.copyfile("debug_sample/md/6/lammps.traj", f"{md_replica.run_dir}/lammps.traj")
-            shutil.copyfile("debug_sample/md/6/COLVAR", f"{md_replica.run_dir}/COLVAR")
+            # shutil.copyfile("debug_sample/md/6/lammps.traj", f"{md_replica.run_dir}/lammps.traj")
+            # shutil.copyfile("debug_sample/md/6/COLVAR", f"{md_replica.run_dir}/COLVAR")
             ##
         self.status = "MD"
         print(f"Active Learning {self.iter_name}: Waiting for MD simulations...") if self.verbose else None
-        # self.cycle_criteria_check(self.md, 
-        #                           interval=5, 
-        #                           filename="COLVAR", 
-        #                           column_index=1, 
-        #                           cancel_criteria=lambda x: x > 0.0)
-        # self.check_all_completed(self.md, additional_pass=["CANCELLED"])
+        self.cycle_criteria_check(self.md, 
+                                  interval=5, 
+                                  filename="COLVAR", 
+                                  column_index=1, 
+                                  cancel_criteria=lambda x: x > 0.5)
+        self.check_all_completed(self.md, additional_pass=["CANCELLED"])
         
         for md_replica in self.md:
             md_replica.create_fail_frame('COLVAR', save_pdb=True)

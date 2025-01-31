@@ -28,10 +28,10 @@ class cp2k_driver(base_driver):
             dest = os.path.join(self.run_dir, dest)
         elif not dest.startswith("/"):
             raise ValueError(f"CP2K {self.run_name}: Destination file must be an absolute path or a filename to be stored in the iteration directory itself.")
-        # self.check_status()
-        # if self.status != "COMPLETED":
-        #     print(f"CP2K {self.run_name}: Job not finished. Skipping.")
-        #     return
+        self.check_status()
+        if self.status != "COMPLETED":
+            print(f"CP2K {self.run_name}: Job not finished. Skipping.")
+            return
         if not os.path.exists(f"{self.run_dir}/cp2k.out"):
             print(f"CP2K {self.run_name}: Output file not found. Skipping.")
             return

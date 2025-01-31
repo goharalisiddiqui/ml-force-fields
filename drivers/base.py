@@ -213,7 +213,8 @@ class base_driver:
             self.slurm_job.add_command(command)
         self.prerun()
         self.slurm_job.write_slurm()
-        # self.slurm_job.submit_slurm()
+        self.slurm_job.submit_slurm()
+        print(f"{type(self).__name__} {self.run_name}: Submitted job with job id {self.slurm_job.job_id}") if self.verbose else None
     
     def prerun(self):
         # Overwrite this function in the child class to add any prerun commands
