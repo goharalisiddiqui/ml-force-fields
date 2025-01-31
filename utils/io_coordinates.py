@@ -28,28 +28,23 @@ def lammpsdump_to_ase(traj_file):
         raise FileNotFoundError(f"File {traj_file} not found.")
     return ase_read(traj_file, format="lammps-dump-text", index=':')
 
-def pdb_to_ase(pdb_file):
+def pdb_to_ase(pdb_file, cell = None, pbc = None):
     if not os.path.exists(pdb_file):
         raise FileNotFoundError(f"File {pdb_file} not found.")
     structures = ase_read(pdb_file, format="proteindatabank", index=':')
-    trajectory = []
-    for structure in structures:
-        cell = structure.get_cell()
-        if cell is None or (cell == 0).all():
-            cell = array([[36.0, 0.0, 0.0], [0.0, 36.0, 0.0], [0.0, 0.0, 36.0]]) # FIXME: Hardcoded cell size
-        pbc = structure.get_pbc()
-        if pbc is None:
-            structure.set_pbc([False, False, False])
-        symbols = structure.get_chemical_symbols()
-        positions = structure.get_positions()
-        structure = Atoms(
-            cell = cell,
-            pbc = pbc,
-            symbols = symbols,
-            positions = positions
-        )
-        trajectory.append(structure)
-    return trajectory
+    if cell is not None:
+        if isinstance(structures, list):
+            for structure in structures:
+                structure.set_cell(cell)
+        else:
+            structures.set_cell(cell)
+    if pbc is not None:
+        if isinstance(structures, list):
+            for structure in structures:
+                structure.set_pbc(pbc)
+        else:
+            structures.set_pbc(pbc)
+    return structures
 
 def ase_to_pdb(atoms):
     ofile = StringIO()
