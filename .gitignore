@@ -1,3 +1,6 @@
+__pycache__/
 runs/
 logs/
 .venv/
+wandb/
+debug_sample/
