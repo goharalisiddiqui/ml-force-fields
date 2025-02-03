@@ -29,7 +29,7 @@ class base_driver:
         self.verbose = verbose
         self.meta = meta
         
-        print(f"{type(self).__name__} {self.run_name}: Initialized {type(self).__name__} driver code {run_name} with input file {input_file}") if verbose else None
+        self.log_line(f"Initialized {type(self).__name__} driver code {run_name} with input file {input_file}")
         self.run_dir = run_dir
         self.coordinate_files = {}
         self.aux_files = {}
@@ -43,20 +43,31 @@ class base_driver:
         self.slurm_modules = []
         self.slurm_commands = []
     
+    def log_line(self, line):
+        entity_name = type(self).__name__
+        entity_name = entity_name.split("_")[0].upper()
+        print(f"{entity_name} {self.run_name}: {line}") if self.verbose else None
+    
+    def get_log_lines(self, line):
+        entity_name = type(self).__name__
+        entity_name = entity_name.split("_")[0].upper()
+        return f"{entity_name} {self.run_name}: {line}"
+    
     def add_runtime_env(self, key, value):
         self.runtime_env[key] = value
-        print(f"{type(self).__name__} {self.run_name}: Added runtime environment variable {key} with value {value}") if self.verbose else None
+        self.log_line(f"Added runtime environment variable {key} with value {value}")
+        
     
     def read_trajectory_file(self, source: str, use_meta=False):
         if not os.path.exists(source):
-            raise FileNotFoundError(f"{type(self).__name__} {self.run_name}: File {source} not found.")
+            raise FileNotFoundError(self.get_log_lines(f"File {source} not found."))
 
         if source.endswith(".lammps"):
             data = lammpsdata_to_ase(source)
         elif source.endswith(".pdb"):
             if use_meta:
                 if not "cell" in self.meta.keys():
-                    raise ValueError(f"{type(self).__name__} {self.run_name}: Cell information not found in metadata. Required to read PDB files.")
+                    raise ValueError(self.get_log_lines(f"Cell information not found in metadata. Required to read PDB files."))
                 data = pdb_to_ase(source, cell=self.meta["cell"], pbc=self.meta["pbc"] if "pbc" in self.meta.keys() else None)
             else:
                 data = pdb_to_ase(source)
@@ -64,26 +75,26 @@ class base_driver:
         elif source.endswith(".xyz"):
             data = xyz_to_ase(source)
         else:
-            raise ValueError(f"{type(self).__name__} {self.run_name}: Unsupported file type for {source}")
+            raise ValueError(self.get_log_lines(f"Unsupported file type for {source}"))
         return data
 
     def prepare_coordinates_file(self, source: Atoms, dest: str, use_meta=False):
         if not isinstance(source, Atoms):
-            raise ValueError(f"{type(self).__name__} {self.run_name}: Source must be an ASE Atoms object.")
+            raise ValueError(self.get_log_lines(f"Source must be an ASE Atoms object."))
         cell = source.get_cell()
         if (cell == 0).all():
             if use_meta:
                 if "cell" not in self.meta.keys():
-                    raise ValueError(f"{type(self).__name__} {self.run_name}: Cell information not found in metadata. Required to use_meta to write ASE object without cell to coordinates.")
+                    raise ValueError(self.get_log_lines(f"Cell information not found in metadata. Required to use_meta to write ASE object without cell to coordinates."))
                 cell = self.meta["cell"]
             else:
-                raise ValueError(f"{type(self).__name__} {self.run_name}: Cell information not found in ASE object. Use use_meta=True to use cell information from metadata.")
+                raise ValueError(self.get_log_lines(f"Cell information not found in ASE object. Use use_meta=True to use cell information from metadata."))
 
         if dest.endswith(".lammps"):
             if not use_meta:
-                raise ValueError(f"{type(self).__name__} {self.run_name}: Specorder required to write LAMMPS data file. Use use_meta=True to use specorder from metadata.")
+                raise ValueError(self.get_log_lines(f"Specorder required to write LAMMPS data file. Use use_meta=True to use specorder from metadata."))
             if "specorder" not in self.meta.keys():
-                raise ValueError(f"{type(self).__name__} {self.run_name}: Specorder not found in metadata. Cannot write LAMMPS data file without.")
+                raise ValueError(self.get_log_lines(f"Specorder not found in metadata. Cannot write LAMMPS data file without."))
             extra_info = {"specorder": self.meta["specorder"]}
             if "lammps_atom_style" in self.meta.keys():
                 extra_info["atom_style"] = self.meta["lammps_atom_style"]
@@ -95,7 +106,7 @@ class base_driver:
         elif dest.endswith(".xyz"):
             output = ase_to_xyz(source)
         else:
-            raise ValueError(f"{type(self).__name__} {self.run_name}: Unsupported file type for {dest}")
+            raise ValueError(self.get_log_lines(f"Unsupported file type for {dest}"))
         return output
     
     def add_coordinates_file(self, source : str, dest: str, perturb=None):
@@ -112,22 +123,22 @@ class base_driver:
         output = self.prepare_coordinates_file(data, dest, use_meta=True)
         self.coordinate_files[dest] = output.split("\n")
         
-        print(f"{type(self).__name__} {self.run_name}: Added coordinates file {source} as {dest}") if self.verbose else None
+        self.log_line(f"Added coordinates file {source} as {dest}")
 
     def add_aux_files(self, source, dest):
         if not os.path.exists(source):
-            raise FileNotFoundError(f"{type(self).__name__} {self.run_name}: File {source} not found.")
+            raise FileNotFoundError(self.get_log_lines(f"File {source} not found."))
         assert len(dest) > 0, f"{type(self).__name__} {self.run_name}: Destination file must be non-empty."
         dest = str(dest)
         
         with open(source, 'r') as f:
             data = f.readlines()
         self.aux_files[dest] = data
-        print(f"{type(self).__name__} {self.run_name}: Added auxiliary file {source} as {dest}") if self.verbose else None
+        self.log_line(f"Added auxiliary file {source} as {dest}")
         
     def template_aux_file(self, dest, template):
         if dest is not self.input_filename and dest not in self.aux_files.keys():
-            raise ValueError(f"{type(self).__name__} {self.run_name}: File {dest} not found to template.")
+            raise ValueError(self.get_log_lines(f"File {dest} not found to template."))
         found_keywords = [False for _ in range(len(template))]
         if dest == self.input_filename:
             file_to_template = self.input_script
@@ -146,29 +157,29 @@ class base_driver:
         not_found = [ind for ind, val in enumerate(found_keywords) if not val]
         if len(not_found) > 0:
             not_found = [list(template.keys())[ind] for ind in not_found]
-            raise ValueError(f"{type(self).__name__} {self.run_name}: Could not find keywords {','.join(not_found)} in destination file {dest}.")
-        print(f"{type(self).__name__} {self.run_name}: Template {dest} with {template}") if self.verbose else None
+            raise ValueError(self.get_log_lines(f"Could not find keywords {','.join(not_found)} in destination file {dest}."))
+        self.log_line(f"Template {dest} with {template}")
     
     def template_input_script(self, template):
         self.template_aux_file(self.input_filename, template)
         
     def write_files(self):
         if not self.status == "CREATED":
-            raise ValueError(f"{type(self).__name__} {self.run_name}: Run not created. Cannot write files.")
+            raise ValueError(self.get_log_lines(f"Run not created. Cannot write files."))
         
         with open(f"{self.run_dir}/{self.input_filename}", 'w') as f:
             f.writelines(self.input_script)
-        print(f"{type(self).__name__} {self.run_name}: Wrote input script to {self.run_dir}/{self.input_filename}") if self.verbose else None
+        self.log_line(f"Wrote input script to {self.run_dir}/{self.input_filename}")
         
         for dest, data in self.coordinate_files.items():
             with open(f"{self.run_dir}/{dest}", 'w') as f:
                 f.writelines([line + "\n" for line in data])
-            print(f"{type(self).__name__} {self.run_name}: Wrote coordinate file {dest} to {self.run_dir}") if self.verbose else None
+            self.log_line(f"Wrote coordinate file {dest} to {self.run_dir}")
             
         for dest, data in self.aux_files.items():
             with open(f"{self.run_dir}/{dest}", 'w') as f:
                 f.writelines([line + "\n" for line in data])
-            print(f"{type(self).__name__} {self.run_name}: Wrote file {dest} to {self.run_dir}") if self.verbose else None
+            self.log_line(f"Wrote file {dest} to {self.run_dir}")
     
     def check_status(self):
         if self.slurm_job is None:
@@ -181,16 +192,16 @@ class base_driver:
 
     def create_run_dir(self):
         if self.run_dir is None:
-            raise ValueError(f"{type(self).__name__} {self.run_name}: Run directory not set.")
+            raise ValueError(self.get_log_lines(f"Run directory not set."))
         if os.path.exists(self.run_dir):
-            raise ValueError(f"{type(self).__name__} {self.run_name}: Run directory {self.run_dir} already exists.")
+            raise ValueError(self.get_log_lines(f"Run directory {self.run_dir} already exists."))
         os.makedirs(self.run_dir)
-        print(f"{type(self).__name__} {self.run_name}: Created run directory {self.run_dir}") if self.verbose else None
+        self.log_line(f"Created run directory {self.run_dir}")
         self.status = "CREATED"
 
     def run(self):
         if len(self.slurm_commands) == 0:
-            raise ValueError(f"{type(self).__name__} {self.run_name}: No commands added to run.")
+            raise ValueError(self.get_log_lines(f"No commands added to run."))
         self.create_run_dir()
         self.write_files()
 
@@ -203,6 +214,9 @@ class base_driver:
         for key in remaining_keys:
             self.slurm_job.add_config(key, self.slurm_settings[key])
             
+        for module in self.slurm_modules:
+            self.slurm_job.add_module(module)
+            
         for line in self.slurm_preamble:
             self.slurm_job.add_preamble(line)
 
@@ -214,7 +228,7 @@ class base_driver:
         self.prerun()
         self.slurm_job.write_slurm()
         self.slurm_job.submit_slurm()
-        print(f"{type(self).__name__} {self.run_name}: Submitted job with job id {self.slurm_job.job_id}") if self.verbose else None
+        self.log_line(f"Submitted job with job id {self.slurm_job.job_id}")
     
     def prerun(self):
         # Overwrite this function in the child class to add any prerun commands
@@ -223,7 +237,7 @@ class base_driver:
     def monitor_from_file(self, filename, column_index : int, cancel_criteria: Callable, interval=5):
         elapsed_time = 0
         if not self.is_job_running():
-            raise ValueError(f"{type(self).__name__} {self.run_name}: Slurm job not running. Status is {self.status}")
+            raise ValueError(self.get_log_lines(f"Slurm job not running. Status is {self.status}"))
         filepath = os.path.join(self.run_dir, filename)
         if not os.path.exists(filepath):
             print(f"{type(self).__name__} {self.run_name}: Waiting for file {filename} to appear...")
@@ -246,7 +260,7 @@ class base_driver:
                 continue
             if cancel_criteria(float(last_line.split()[column_index])):
                 self.slurm_job.cancel_job()
-                print(f"{type(self).__name__} {self.run_name}: job cancelled via monitoring file {filename}.") if self.verbose else None
+                self.log_line(f"job cancelled via monitoring file {filename}.")
                 break
             
     def check_from_file(self, filename, column_index : int, cancel_criteria: Callable):
@@ -264,4 +278,4 @@ class base_driver:
             return
         if cancel_criteria(float(last_line.split()[column_index])):
             self.slurm_job.cancel_job()
-            print(f"{type(self).__name__} {self.run_name}: job cancelled via monitoring file {filename}.") if self.verbose else None
+            self.log_line(f"job cancelled via monitoring file {filename}.")

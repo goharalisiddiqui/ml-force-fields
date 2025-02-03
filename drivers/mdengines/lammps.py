@@ -21,8 +21,8 @@ class lammps_driver(base_driver):
         self.slurm_commands = [f"lmp -i {self.input_filename}"]
             
     def create_fail_frame(self, method, save_pdb=False, **kwargs):
-        if not self.status == "COMPLETED":
-            return False
+        if self.status not in ["COMPLETED", "CANCELLED"]:
+            raise ValueError(f"LAMMPS {self.run_name}: Run status is not COMPLETED or CANCELLED. Cannot create fail frame.")
         if not os.path.exists(f"{self.run_dir}/lammps.traj"):
             raise FileNotFoundError(f"LAMMPS {self.run_name}: Completed LAMMPS trajectory file not found.")
         

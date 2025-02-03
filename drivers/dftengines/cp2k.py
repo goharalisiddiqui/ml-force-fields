@@ -73,7 +73,8 @@ class cp2k_driver(base_driver):
         if not os.path.exists(dest_dir):
             os.makedirs(dest_dir)
         with open(dest, 'w') as f:
-            f.writelines([line + "\n" for line in output])
+            lines = [line + "\n" for line in output if len(line) > 0]
+            f.writelines(lines)
             print(f"CP2K {self.run_name}: Wrote final structure to {dest}") if self.verbose else None
         
         

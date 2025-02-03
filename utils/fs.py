@@ -5,7 +5,7 @@ def backup_move(entity):
     i = 1
     while os.path.exists(entity + f".bak{i}"):
         i += 1
-    backup = entity + ".bak{i}"
+    backup = entity + f".bak{i}"
     shutil.move(entity, backup)
     
     

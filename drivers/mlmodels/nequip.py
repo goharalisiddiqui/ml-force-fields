@@ -10,7 +10,7 @@ from os.path import exists, isdir
 SERIALIZED_MODEL_FILENAME = "mlff_deployed.pth"
 
 class nequip_driver:
-    def __init__(self, base_config, run_dir, run_name, train_data=None, val_data=None, verbose=False):
+    def __init__(self, base_config, run_dir, run_name, train_data=None, val_data=None, verbose=False, meta={}):
         assert None not in [base_config, run_dir, run_name], "base_config, run_dir, and run_name must be provided"
         assert run_dir.startswith('/'), "run_dir must be an absolute path"
         assert run_name, "run_name must be a non-empty string"
@@ -28,6 +28,12 @@ class nequip_driver:
         self.config = {'include_file_as_baseline_config': base_config}
         self.config['root'] = run_dir
         self.config['run_name'] = run_name
+        self.config['dataset_file_name'] = 'train_data.xyz'
+        if 'specorder' in meta.keys():
+            spec_dict = {}
+            for ind,value in enumerate(meta['specorder']):
+                spec_dict[value] = ind
+            self.config['specorder'] = spec_dict
         
         self.train_data = []
         self.slurm_job = None
@@ -82,7 +88,8 @@ class nequip_driver:
         with open(f"{self.run_dir}/train_data.xyz", 'w') as dataf:
             for frame_file in self.train_data:
                 with open(frame_file, 'r') as framef:
-                    dataf.write(framef.read())
+                    read_data = framef.read()
+                    dataf.write(read_data)
         
         self.slurm_job = slurm_driver(self.run_name, self.run_dir,
                                               partition="wom", time="12:00:00", mem="24G")
@@ -91,12 +98,12 @@ class nequip_driver:
         venv_activate = os.path.join(file_dir, "../../.venv/bin/activate")
         venv_activate = os.path.abspath(venv_activate)
         self.slurm_job.add_command("source {}".format(venv_activate))
-        self.slurm_job.add_command("srun nequip-train --warn-unused run_config.yaml")
-        self.slurm_job.add_command(f"nequip-deploy build --train-dir ./{self.run_name} {SERIALIZED_MODEL_FILENAME}")
+        self.slurm_job.add_command("srun nequip-train --warn-unused run_config.yaml || exit 1")
+        self.slurm_job.add_command(f"nequip-deploy build --train-dir ./{self.run_name} {SERIALIZED_MODEL_FILENAME} || exit 1")
         self.slurm_job.write_slurm()
         
-        # job_id = self.slurm_job.submit_slurm()
-        # print(f"NEQUIP {self.run_name}: Submitted NEQUIP job with job ID {job_id}") if self.verbose else None
+        job_id = self.slurm_job.submit_slurm()
+        print(f"NEQUIP {self.run_name}: Submitted NEQUIP job with job ID {job_id}") if self.verbose else None
     
     def check_status(self):
         if self.slurm_job is None:
