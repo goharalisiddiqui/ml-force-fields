@@ -19,6 +19,7 @@ class lammps_driver(base_driver):
         self.slurm_preamble = ['conda deactivate || true']
         self.slurm_modules = ['lammps/20240207-plumed']
         self.slurm_commands = [f"lmp -i {self.input_filename}"]
+        self.enhanced_sampler = None
             
     def create_fail_frame(self, method, save_pdb=False, **kwargs):
         if self.status not in ["COMPLETED", "CANCELLED"]:
@@ -77,8 +78,24 @@ class lammps_driver(base_driver):
             print(f"LAMMPS {self.run_name}: Created fail frame at {self.run_dir}/fail_frame.xyz") if self.verbose else None
         else:
             raise ValueError(f"LAMMPS {self.run_name}: Method {method} not recognized.")
-            
-            
+    
+    def set_enhanced_sampler(self, enhanced_sampler):
+        self.enhanced_sampler = enhanced_sampler
+    
+    def run(self, dry_run=False):
+        if self.enhanced_sampler is None:
+            self.template_aux_file(dest="plumed.dat", template={"${LOAD_SECTION}": ''})
+            self.template_aux_file(dest="plumed.dat", template={"${METAD_SECTION}": ''})
+        else:
+            self.template_aux_file(dest="plumed.dat", 
+                                   template={"${LOAD_SECTION}": self.enhanced_sampler.get_load_section(self.run_dir)})
+            self.template_aux_file(dest="plumed.dat", 
+                                   template={"${METAD_SECTION}": self.enhanced_sampler.get_plumed_section()})
+            self.add_binary_file(source=self.enhanced_sampler.get_encoder_path(), 
+                               dest="encoder.pt")
+        super().run(dry_run=dry_run)
+        
+        
     def get_fail_frame_path(self):
         ffpath = f"{self.run_dir}/fail_frame.xyz"
         if not os.path.exists(ffpath):

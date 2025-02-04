@@ -119,6 +119,12 @@ class nequip_driver:
             if self.status != "COMPLETED":
                 raise ValueError(f"NEQUIP {self.run_name}: Model not yet completed. Current status: {self.status}")
         return os.path.join(self.run_dir, SERIALIZED_MODEL_FILENAME)
+    
+    def get_train_data_file(self):
+        train_data = os.path.join(self.run_dir, "train_data.xyz")
+        if not exists(train_data):
+            raise ValueError(f"NEQUIP {self.run_name}: Training data {train_data} does not exist.")
+        return train_data
 
         
         

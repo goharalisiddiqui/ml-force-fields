@@ -33,6 +33,7 @@ class base_driver:
         self.run_dir = run_dir
         self.coordinate_files = {}
         self.aux_files = {}
+        self.binary_files = {}
         self.slurm_job = None
         self.status = "INITIALIZED"
         
@@ -135,6 +136,17 @@ class base_driver:
             data = f.readlines()
         self.aux_files[dest] = data
         self.log_line(f"Added auxiliary file {source} as {dest}")
+    
+    def add_binary_file(self, source, dest):
+        if not os.path.exists(source):
+            raise FileNotFoundError(self.get_log_lines(f"File {source} not found."))
+        assert len(dest) > 0, f"{type(self).__name__} {self.run_name}: Destination file must be non-empty."
+        dest = str(dest)
+
+        with open(source, 'rb') as f:
+            data = f.read()
+        self.binary_files[dest] = data
+        self.log_line(f"Added binary file {source} as {dest}")
         
     def template_aux_file(self, dest, template):
         if dest is not self.input_filename and dest not in self.aux_files.keys():
@@ -180,6 +192,11 @@ class base_driver:
             with open(f"{self.run_dir}/{dest}", 'w') as f:
                 f.writelines([line + "\n" for line in data])
             self.log_line(f"Wrote file {dest} to {self.run_dir}")
+        
+        for dest, data in self.binary_files.items():
+            with open(f"{self.run_dir}/{dest}", 'wb') as f:
+                f.write(data)
+            self.log_line(f"Wrote binary file {dest} to {self.run_dir}")
     
     def check_status(self):
         if self.slurm_job is None:
@@ -199,7 +216,7 @@ class base_driver:
         self.log_line(f"Created run directory {self.run_dir}")
         self.status = "CREATED"
 
-    def run(self):
+    def run(self, dry_run=False):
         if len(self.slurm_commands) == 0:
             raise ValueError(self.get_log_lines(f"No commands added to run."))
         self.create_run_dir()
@@ -227,6 +244,8 @@ class base_driver:
             self.slurm_job.add_command(command)
         self.prerun()
         self.slurm_job.write_slurm()
+        if dry_run:
+            return
         self.slurm_job.submit_slurm()
         self.log_line(f"Submitted job with job id {self.slurm_job.job_id}")
     

@@ -1,3 +1,9 @@
 [submodule "nequip"]
 	path = nequip
 	url = https://github.com/mir-group/nequip.git
+[submodule "drivers/mlmodels/collective_encoder"]
+	path = drivers/mlmodels/collective_encoder
+	url = git@git.nano.cit.tum.de:ge45daw/collective_encoder.git
+[submodule "plumed_keywords"]
+	path = plumed_keywords
+	url = git@git.nano.cit.tum.de:ge45daw/plumed_keywords.git

@@ -1,0 +1,9 @@
+runtype: 'XYZ'
+networktype: 'EDVAE'
+network: '100,10,1'
+emb_type: 'flatten'
+beta: '1.0'
+nepochs: '10'
+flags:
+  - overwrite
+  - normalize
