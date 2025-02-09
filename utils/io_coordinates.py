@@ -8,10 +8,11 @@ from ase.io.extxyz import write_extxyz
 from io import StringIO
 from numpy import array,squeeze
 
-def lammpsdata_to_ase(lammps_file):
+def lammpsdata_to_ase(lammps_file, extra_info=None):
     if not os.path.exists(lammps_file):
         raise FileNotFoundError(f"File {lammps_file} not found.")
-    return ase_read(lammps_file, format="lammps-data", index=':')
+    frame = ase_read(lammps_file, format="lammps-data", index=':', **extra_info if extra_info is not None else {})
+    return frame
 
 def ase_to_lammpsdata(atoms, extra_info=None):
     ofile = StringIO()
@@ -23,10 +24,10 @@ def ase_to_lammpsdata(atoms, extra_info=None):
         write_lammps_data(ofile, atoms, **extra_info)
     return ofile.getvalue()
 
-def lammpsdump_to_ase(traj_file):
+def lammpsdump_to_ase(traj_file, extra_info=None):
     if not os.path.exists(traj_file):
         raise FileNotFoundError(f"File {traj_file} not found.")
-    return ase_read(traj_file, format="lammps-dump-text", index=':')
+    return ase_read(traj_file, format="lammps-dump-text", index=':', **extra_info if extra_info is not None else {})
 
 def pdb_to_ase(pdb_file, cell = None, pbc = None):
     if not os.path.exists(pdb_file):

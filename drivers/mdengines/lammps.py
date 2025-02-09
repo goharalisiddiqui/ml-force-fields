@@ -1,4 +1,5 @@
 import os
+import numpy as np
 from io_coordinates import *
 from io_misc import *
 from base import base_driver
@@ -22,60 +23,59 @@ class lammps_driver(base_driver):
         self.enhanced_sampler = None
             
     def create_fail_frame(self, method, save_pdb=False, **kwargs):
-        if self.status not in ["COMPLETED", "CANCELLED"]:
-            raise ValueError(f"LAMMPS {self.run_name}: Run status is not COMPLETED or CANCELLED. Cannot create fail frame.")
+        if self.status not in ["COMPLETED", "CANCELLED", "FAILED"]:
+            raise ValueError(f"LAMMPS {self.run_name}: Run status is {self.status} not COMPLETED, CANCELLED or FAILED. Cannot create fail frame.")
         if not os.path.exists(f"{self.run_dir}/lammps.traj"):
             raise FileNotFoundError(f"LAMMPS {self.run_name}: Completed LAMMPS trajectory file not found.")
         
         if method == "COLVAR":
-            colvar_file = kwargs.get("colvar_file", "COLVAR")
+            self.log_line("Using COLVAR method to create fail frame.")
+            colvar_file = kwargs.get("colvar_file", "COLVAR.fixed")
             if not os.path.exists(f"{self.run_dir}/{colvar_file}"):
                 raise FileNotFoundError(f"LAMMPS {self.run_name}: Tried to create fail frame by COLVAR method but colvar file {self.run_dir}/{colvar_file} not found.")
 
             kwargs = kwargs if kwargs is not None else {}
             metric = kwargs.get("metric", "CV")
+            criterion_type = kwargs.get("criterion_type", 'greater')
             threshold = kwargs.get("threshold", 0.5)
+            
+            self.log_line(f"Checking file {colvar_file} using metric {metric} with criterion type {criterion_type} and threshold {threshold}.")
             
             metric_values = plumed_outfile_reader(f"{self.run_dir}/{colvar_file}", columns=[metric])
             
-            traj = lammpsdump_to_ase(f"{self.run_dir}/lammps.traj")
-            
-            
-            # Atomic number correction # FIXME
-            for frame in traj:
-                elem_dict = {'1': 1, '2': 6, '3': 46, '4': 7}
-                atns = frame.get_atomic_numbers()
-                correct_atn = [elem_dict[str(elem)] for elem in atns]
-                frame.set_atomic_numbers(correct_atn)
+            traj = self.read_trajectory_file(f"{self.run_dir}/lammps.traj", use_meta=True)
             
             if save_pdb:
                 pdbtraj = ase_to_pdb(traj)
                 with open(f"{self.run_dir}/traj.pdb", 'w') as f:
                     f.write(pdbtraj)
-                print(f"LAMMPS {self.run_name}: Created pdb trajectory at {self.run_dir}/traj.pdb") if self.verbose else None
-                
+                self.log_line(f"Created pdb trajectory at {self.run_dir}/traj.pdb")
             
-            
-            if  len(metric_values) != len(traj):
-                print(f"LAMMPS {self.run_name}: Number of frames in the trajectory file and the COLVAR file do not match. Will trim the trajectory file.")
+            if len(metric_values) != len(traj):
+                self.log_line(f"Number of frames in the trajectory file and the COLVAR file do not match. Will trim the trajectory file.")
                 traj = traj[:len(metric_values)]
             
-            fail_frame_timestamp = metric_values[metric_values[metric] > threshold]
-            if len(fail_frame_timestamp) == 0:
-                print(f"LAMMPS {self.run_name}: No frame failed the threshold {threshold}. Taking last frame.")
-                fail_frame_timestamp = metric_values.index[-1]
+            if criterion_type == 'greater':
+                reject_criterion = lambda x: x > threshold
+            elif criterion_type == 'lesser':
+                reject_criterion = lambda x: x < threshold
             else:
-                fail_frame_timestamp = fail_frame_timestamp.index[0]
+                raise ValueError(f"LAMMPS {self.run_name}: Criterion type {criterion_type} not recognized.")
             
-            fail_frame_id = metric_values.index.get_loc(fail_frame_timestamp)
-            fail_frame = traj[fail_frame_id]
+            metric_values = metric_values[metric].to_numpy()
+            fail_index = np.argmax(reject_criterion(metric_values))
             
-            
-            
+            if fail_index == len(metric_values) - 1:
+                self.log_line("No frame failed the accept criterion. Taking last frame.")
+            else:
+                self.log_line(f"Frame number {fail_index + 1} is the fail frame.")
+                
+            fail_frame = traj[fail_index]
             fail_xyz = ase_to_xyz(fail_frame)
+            
             with open(f"{self.run_dir}/fail_frame.xyz", 'w') as f:
                 f.write(fail_xyz)
-            print(f"LAMMPS {self.run_name}: Created fail frame at {self.run_dir}/fail_frame.xyz") if self.verbose else None
+            self.log_line(f"Created fail frame at {self.run_dir}/fail_frame.xyz")
         else:
             raise ValueError(f"LAMMPS {self.run_name}: Method {method} not recognized.")
     
@@ -84,11 +84,19 @@ class lammps_driver(base_driver):
     
     def run(self, dry_run=False):
         if self.enhanced_sampler is None:
-            self.template_aux_file(dest="plumed.dat", template={"${LOAD_SECTION}": ''})
-            self.template_aux_file(dest="plumed.dat", template={"${METAD_SECTION}": ''})
+            if "plumed.dat" in self.aux_files.keys():
+                self.template_aux_file(dest="plumed.dat", template={"${LOAD_SECTION}": ''})
+                self.template_aux_file(dest="plumed.dat", template={"${METAD_SECTION}": ''})
         else:
+            plumed_custom_keywords = self.enhanced_sampler.get_plumed_custom_keywords(self.run_dir)
+            templ = []
+            for fi in plumed_custom_keywords:
+                filename = os.path.basename(fi)
+                self.add_aux_files(source=fi, dest=filename)
+                templ.append(f"LOAD FILE={filename}")
+            templ = "\n".join(templ)
             self.template_aux_file(dest="plumed.dat", 
-                                   template={"${LOAD_SECTION}": self.enhanced_sampler.get_load_section(self.run_dir)})
+                                   template={"${LOAD_SECTION}": templ})
             self.template_aux_file(dest="plumed.dat", 
                                    template={"${METAD_SECTION}": self.enhanced_sampler.get_plumed_section()})
             self.add_binary_file(source=self.enhanced_sampler.get_encoder_path(), 

@@ -1,5 +1,6 @@
 import os
 import numpy as np
+from ase.data import atomic_numbers
 from ase import Atoms
 from driverutils.slurm import slurm_driver
 from io_coordinates import *
@@ -15,10 +16,14 @@ class base_driver:
         assert None not in [input_file, run_name, run_dir], "input_file, run_name and run_dir must be provided"
         assert 0 not in [len(input_file), len(run_name), len(run_dir)], "input_file, run_name and run_dir must be non-empty"
         assert input_file.startswith('/'), "input_file must be an absolute path"
+        assert os.path.exists(input_file), f"File {input_file} not found."
         assert run_dir.startswith('/'), "run_dir must be an absolute path"
         
         if not os.path.exists(input_file):
             raise FileNotFoundError(f"{type(self).__name__} : File {input_file} not found.")
+        
+        # if os.path.exists(run_dir):
+        #     raise ValueError(f"run_dir {run_dir} already exists")
         
         self.input_file = input_file
         self.input_filename = os.path.basename(input_file)
@@ -44,6 +49,23 @@ class base_driver:
         self.slurm_modules = []
         self.slurm_commands = []
     
+    def load_from_module(self, module):
+        if module is None:
+            raise ValueError(self.get_log_lines(f"Module is None."))
+        if not hasattr(module, "base_config"):
+            self.input_script = module.input_script
+            self.coordinate_files = module.coordinate_files
+            self.aux_files = module.aux_files
+            self.binary_files = module.binary_files
+        self.slurm_job = module.slurm_job
+        self.status = module.status
+        self.additional_load_from_module(module)
+        self.log_line(f"Loaded from {module}")
+    
+    def additional_load_from_module(self, module):
+        # Overwrite this function in the child class to add any additional variables to load from module
+        pass
+    
     def log_line(self, line):
         entity_name = type(self).__name__
         entity_name = entity_name.split("_")[0].upper()
@@ -62,9 +84,18 @@ class base_driver:
     def read_trajectory_file(self, source: str, use_meta=False):
         if not os.path.exists(source):
             raise FileNotFoundError(self.get_log_lines(f"File {source} not found."))
-
         if source.endswith(".lammps"):
             data = lammpsdata_to_ase(source)
+        elif source.endswith(".traj"):
+            data = lammpsdump_to_ase(source)
+            if use_meta:
+                if not "specorder" in self.meta.keys():
+                    raise ValueError(self.get_log_lines(f"Specorder not found in metadata. Required to read LAMMPS trajectory files."))
+                right_atns = [atomic_numbers[elem] for elem in self.meta["specorder"]]
+                for frame in data:
+                    wrong_atns = frame.get_atomic_numbers()
+                    correct_atns = [right_atns[wrong_atn - 1] for wrong_atn in wrong_atns]
+                    frame.set_atomic_numbers(correct_atns)
         elif source.endswith(".pdb"):
             if use_meta:
                 if not "cell" in self.meta.keys():
@@ -166,9 +197,9 @@ class base_driver:
                 self.input_script[index] = new_line
             else:
                 self.aux_files[dest][index] = new_line
-        not_found = [ind for ind, val in enumerate(found_keywords) if not val]
+        template_keywords = list(template.keys())
+        not_found = [template_keywords[ind] for ind in range(len(template_keywords)) if not found_keywords[ind]]
         if len(not_found) > 0:
-            not_found = [list(template.keys())[ind] for ind in not_found]
             raise ValueError(self.get_log_lines(f"Could not find keywords {','.join(not_found)} in destination file {dest}."))
         self.log_line(f"Template {dest} with {template}")
     
@@ -281,9 +312,9 @@ class base_driver:
                 self.slurm_job.cancel_job()
                 self.log_line(f"job cancelled via monitoring file {filename}.")
                 break
-            
-    def check_from_file(self, filename, column_index : int, cancel_criteria: Callable):
-        if not self.is_job_running():
+    
+    def get_check_from_file(self, filename, column_index : int, criterion_type: str, threshold: float):
+        if self.check_status() in ["INITIALIZED", "CREATED"]:
             return
         filepath = os.path.join(self.run_dir, filename)
         if not os.path.exists(filepath):
@@ -295,6 +326,20 @@ class base_driver:
         last_line = line[-1]
         if len(last_line.split()) < column_index:
             return
-        if cancel_criteria(float(last_line.split()[column_index])):
+        val = float(last_line.split()[column_index])
+        if criterion_type == "greater":
+            return val > threshold
+        elif criterion_type == "lesser":
+            return val < threshold
+        elif criterion_type == "equal":
+            return val == threshold
+        else:
+            raise ValueError(self.get_log_lines(f"Unsupported criterion type {criterion_type}"))
+            
+    def check_from_file(self, filename, column_index : int, criterion_type: str, threshold: float):
+        if not self.is_job_running():
+            return
+        result = self.get_check_from_file(filename, column_index, criterion_type, threshold)
+        if result is True:
             self.slurm_job.cancel_job()
             self.log_line(f"job cancelled via monitoring file {filename}.")

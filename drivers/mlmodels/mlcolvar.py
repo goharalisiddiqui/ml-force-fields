@@ -34,6 +34,9 @@ class MLcolvar_driver(base_driver):
         self.ce_engine_path = os.path.abspath(os.path.join(file_dir, "collective_encoder/engine.py"))
         self.train_data = None
     
+    def additional_load_from_module(self, module):
+        self.train_data = module.train_data
+    
     def set_train_data(self, train_data):
         assert train_data is not None, "Training data cannot be None."
         assert os.path.exists(train_data), f"Training data {train_data} not accessible."
@@ -63,13 +66,12 @@ class MLcolvar_driver(base_driver):
         comm += f"--save_serial_model "
         self.slurm_job.add_command(comm)
 
-    def get_load_section(self, md_path):
-        plumed_keyword_dir_relpath = os.path.relpath(self.plumed_keywords_dir, md_path)
-        plumed_script = f"""
-# --- LOAD CUSTOM KEYWORDS  ---
-LOAD FILE={plumed_keyword_dir_relpath}/CARTNN/CartNN.cpp
-        """
-        return plumed_script
+    def get_plumed_custom_keywords(self, md_path):
+        plumed_keyword_dir = os.path.abspath(self.plumed_keywords_dir)
+        plumed_cutom_keywords = []
+        for keyword_file in ['CARTNN/CartNN.cpp']:
+            plumed_cutom_keywords.append(os.path.join(plumed_keyword_dir, keyword_file))
+        return plumed_cutom_keywords
     
     def get_plumed_section(self):
         plumed_script = """
@@ -82,15 +84,15 @@ OPES_METAD_EXPLORE ...
 LABEL=opes
 ARG=s.node-0
 FILE=Kernels.data
-RESTART=NO
-STATE_RFILE=compressed_Kernels.data
-STATE_WFILE=compressed_Kernels.data
-STATE_WSTRIDE=2000
 PACE=2000
 TEMP=300
 BARRIER=50
 SIGMA_MIN=0.01
-COMPRESSION_THRESHOLD=0.05
+# RESTART=NO
+# STATE_RFILE=compressed_Kernels.data
+# STATE_WFILE=compressed_Kernels.data
+# STATE_WSTRIDE=2000
+# COMPRESSION_THRESHOLD=0.05
 ... OPES_METAD_EXPLORE
 
 # --- PRINTING  ---
