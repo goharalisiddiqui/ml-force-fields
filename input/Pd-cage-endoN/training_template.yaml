@@ -84,7 +84,7 @@ batch_size: 5
 validation_batch_size: 5                                                        
 max_epochs: 5000                                                              
 shuffle: true                                                                      
-metrics_key: validation_loss                                                     
+metrics_key: validation_loss
 use_ema: true                                                                     
 ema_decay: 0.99                                                                   
 ema_use_num_updates: true                                                         
@@ -99,9 +99,9 @@ early_stopping_upper_bounds:
 # loss function
 loss_coeffs:                                                                        
   forces: 
-    - 1                                                             
+    - 0.99                                                             
   total_energy:
-    - 1
+    - 0.01
     - PerAtomMSELoss
 
 # output metrics

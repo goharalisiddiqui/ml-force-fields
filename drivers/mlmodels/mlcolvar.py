@@ -34,6 +34,9 @@ class MLcolvar_driver(base_driver):
         self.ce_engine_path = os.path.abspath(os.path.join(file_dir, "collective_encoder/engine.py"))
         self.train_data = None
     
+    def requires_training(self):
+        return True
+    
     def additional_load_from_module(self, module):
         self.train_data = module.train_data
     

@@ -1,5 +1,5 @@
-root: {DATA_DIR}
-run_name: {RUN_NAME}
+root: ${DATA_DIR}
+run_name: ${RUN_NAME}
 seed: 119                                                                       
 dataset_seed: 419                                                              
 append: true                                                                   
@@ -14,9 +14,9 @@ model_builders:
   - RescaleEnergyEtc
 
 #Network
-r_max: 5                                                                      
+r_max: 5                                                                   
 num_layers: 4                                                                    
-l_max: {MAX_IRREP}                                                                      
+l_max: 2                                                                     
 parity: true                                                                      
 num_features: 32                                                                  
 
@@ -45,7 +45,7 @@ use_sc: true
 
 #Dataset
 dataset: ase
-dataset_file_name: {TRAIN_DATA_SET}
+dataset_file_name: ${TRAIN_DATA_SET}
 ase_args:
   format: extxyz
 include_keys:
@@ -65,9 +65,6 @@ chemical_symbol_to_type:
   N: 3
 
 
-validation_dataset: ase
-validation_dataset_file_name: {VALIDATION_DATA_SET} 
-
 # logging
 wandb: true                                                                       
 wandb_project: mlff                                                    
@@ -80,12 +77,12 @@ save_checkpoint_freq: -1
 save_ema_checkpoint_freq: -1                                                       
 
 # training
-n_train: {TRAIN_LENGTH}                                                                    
-n_val: {VALIDATE_LENGTH}                                                                     
-learning_rate: {LR}                                                              
-batch_size: {BATCH_SIZE}                                                                      
+n_train: 90%                                                                    
+n_val: 10%                                                                     
+learning_rate: 0.005                                                            
+batch_size: 5                                                                 
 validation_batch_size: 5                                                        
-max_epochs: 3000                                                               
+max_epochs: 5000                                                              
 shuffle: true                                                                      
 metrics_key: validation_loss                                                     
 use_ema: true                                                                     
@@ -94,18 +91,17 @@ ema_use_num_updates: true
 report_init_validation: true                                                      
 
 early_stopping_lower_bounds:                                                       
-  LR: 1.0e-5
+  LR: 1.0e-7
 
 early_stopping_upper_bounds:                                                      
   wall: 1.0e+100
 
-
 # loss function
 loss_coeffs:                                                                        
   forces: 
-    - 1                                                             
+    - 0.99                                                             
   total_energy:
-    - 1
+    - 0.01
     - PerAtomMSELoss
 
 # output metrics
@@ -136,14 +132,12 @@ optimizer_betas:
   - 0.999
 optimizer_eps: 1.0e-08
 optimizer_weight_decay: 0
-
-
 max_gradient_norm: null
+
 # lr scheduler
 lr_scheduler_name: ReduceLROnPlateau
 lr_scheduler_patience: 50
 lr_scheduler_factor: 0.5
-
 
 per_species_rescale_shifts_trainable: false
 per_species_rescale_scales_trainable: false

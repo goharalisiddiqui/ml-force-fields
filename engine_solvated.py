@@ -10,11 +10,10 @@ from solvatedmd import SolvatedMD
 AUTH_FILE = None#os.environ.get('AUTH_FILE', None)
 
 settings = {}
-settings['metad'] = True
-al_module = SolvatedMD(system_name='Pd-cage-endoN',
+al_module = SolvatedMD(system_name='Pd-cage-endoN-solvated',
                            run_name='test-solvated',
                            additional_files=['tip3p.mol'],
-                           external_files={'mlff.pth': '/mnt/projects/sne/Gohar/5.PROJECT_ML_Potentials_for_MOFs/mlff_framework/runs/run4/iter1/mlff/mlff_deployed.pth'},
+                           external_files={'mlff.pth': '/mnt/projects/sne/Gohar/5.PROJECT_ML_Potentials_for_MOFs/mlff_framework/runs/run6/iter8/mlff/mlff_deployed.pth'},
                            verbose=True,
                            push_notification_credentials_file=AUTH_FILE,
                            settings=settings)

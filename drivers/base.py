@@ -230,6 +230,8 @@ class base_driver:
             self.log_line(f"Wrote binary file {dest} to {self.run_dir}")
     
     def check_status(self):
+        if self.status in ["COMPLETED", "CANCELLED", "FAILED", "TIMEOUT"]:
+            return self.status
         if self.slurm_job is None:
             return self.status
         self.status = self.slurm_job.check_status()
@@ -248,6 +250,7 @@ class base_driver:
         self.status = "CREATED"
 
     def run(self, dry_run=False):
+        # dry_run = True
         if len(self.slurm_commands) == 0:
             raise ValueError(self.get_log_lines(f"No commands added to run."))
         self.create_run_dir()

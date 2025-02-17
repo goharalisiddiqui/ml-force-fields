@@ -10,6 +10,21 @@ import subprocess
 from io_coordinates import *
 from collections import OrderedDict
 import http.client, urllib
+import warnings
+
+from dftengines.cp2k import cp2k_driver
+from mlmodels.nequip import nequip_driver
+from mlmodels.mlcolvar import MLcolvar_driver
+from colvarengines.fixedcolvar import FixedColvar_driver
+from mdengines.lammps import lammps_driver
+
+ALLMODULES = {
+    "cp2k": cp2k_driver,
+    "nequip": nequip_driver,
+    "ce": MLcolvar_driver,
+    "fixed": FixedColvar_driver,
+    "lammps": lammps_driver
+    }
 
 class ActiveLearning:
     def __init__(self, system_name: str,
@@ -110,7 +125,6 @@ class ActiveLearning:
             x, y, z = int(x), int(y), int(z)
             cell = array([[x, 0, 0], [0, y, 0], [0, 0, z]]).astype(float)
         self.meta["cell"] = cell
-        self.meta["specorder"] = ["H", "C", "Pd", "N"]
         for key, value in settings.items():
             self.meta[key] = value
         if "cp2k_EPS_SCF" not in self.meta:
@@ -119,6 +133,13 @@ class ActiveLearning:
             self.meta["metad"] = False
         if "n_replicas" not in self.meta:
             self.meta["n_replicas"] = 30
+        if "specorder" not in self.meta:
+            ValueError(f"Active Learning: specorder not set in settings.")
+        if "md_fail_check" not in self.meta:
+            ValueError(f"Active Learning: md_fail_check not set in settings.")
+        if "md_fail_frame_check" not in self.meta:
+            ValueError(f"Active Learning: md_fail_frame_check not set in settings.")
+             
         
         ###################################################
         # Setting up push notifications
@@ -150,6 +171,10 @@ class ActiveLearning:
             "message": message,
         }), { "Content-type": "application/x-www-form-urlencoded" })
         conn.getresponse()
+    
+    def log_line(self, line):
+        entity_name = f"Active learning"
+        print(f"{entity_name} {self.run_name}: {line}") if self.verbose else None
 
     def execute(self):
         for it in range(1, self.max_iterations + 1):
@@ -161,31 +186,36 @@ class ActiveLearning:
                                                         force_fresh=self.force_fresh, 
                                                         verbose=self.verbose, 
                                                         meta=self.meta)
-                if it == 2:
-                    iteration.status = "DFT_DONE"
+                # if it == 11:
+                #     iteration.status = "MD_FINISHED"
+                #     iteration.set_mlengine(self.modules[1],
+                #                            previous_iter=self.al_iterations[-1] if len(self.al_iterations) > 0 else None)
+                #     iteration.set_colvarengine(self.modules[2])
+                    # iteration.set_mdengine(self.modules[3], 
+                    #                        replicas=self.meta["n_replicas"])
+                    
                 if iteration.status not in ["INITIALIZED"]:
-                    print(f"Active Learning: Iteration {it} found in status: {iteration.status}. Performing sanity check...") if self.verbose else None
+                    self.log_line(f"Iteration {it} found in status: {iteration.status}. Performing sanity check...") 
                     if len(iteration.dft) != self.meta["n_replicas"]:
                         raise ValueError(f"Active Learning {iter_name}: Number of DFT replicas in loaded iteration {len(iteration.dft)} does not match number of replicas {self.meta['n_replicas']}")
                     if iteration.mlff is None:
                         raise ValueError(f"Active Learning {iter_name}: MLFF engine not set in loaded iteration.")
-                    if iteration.metad_encoder is None and self.meta["metad"] == True:
-                        raise ValueError(f"Active Learning {iter_name}: COLVAR engine not set in loaded iteration but metad is True.")
                     if len(iteration.md) != self.meta["n_replicas"]:
                         raise ValueError(f"Active Learning {iter_name}: Number of MD replicas in loaded iteration {len(iteration.md)} does not match number of replicas {self.meta['n_replicas']}")
                     if iteration.run_name != self.run_name:
-                        print(f"Active Learning {iter_name}: Run name in loaded iteration {iteration.run_name} does not match current run name {self.run_name}.") if self.verbose else None
-                        print(f"Active Learning {iter_name}: Overwriting run name in loaded iteration.") if self.verbose else None
+                        self.log_line(f"{iter_name}: Run name in loaded iteration {iteration.run_name} does not match current run name {self.run_name}.") 
+                        self.log_line(f"{iter_name}: Overwriting run name in loaded iteration.") 
                         iteration.run_name = self.run_name
-                    print(f"Active Learning {iter_name}: Sanity check passed.") if self.verbose else None
+                    self.log_line(f"{iter_name}: Sanity check passed.") 
                     if iteration.status == "COMPLETED":
                         self.al_iterations.append(iteration)
-                        print(f"Active Learning {iter_name}: Iteration already completed.") if self.verbose else None
+                        self.log_line(f"{iter_name}: Iteration already completed.") 
                         continue
-                    print(f"Active Learning: Iteration {it} loaded in an incomplete status {iteration.status}. Resuming...") if self.verbose else None
+                    if iteration.metad_engine is None and self.meta["metad"] == True:
+                        raise ValueError(f"Active Learning {iter_name}: COLVAR engine not set in loaded iteration but metad is True.")
+                    self.log_line(f"Iteration {it} loaded in an incomplete status {iteration.status}. Resuming...") 
                     ## Here we can change the status of a loaded iteration to start from a desired step
-                    # iteration.status = "MD_COMPLETED"
-                    # iteration.set_mdengine(self.modules[3], replicas=self.meta["n_replicas"]) # Fresh MD runs
+                    # iteration.md[0].slurm_job.job_id = "93395"
                 else:
                     iteration.set_dftengine(self.modules[0], 
                                             replicas=self.meta["n_replicas"], 
@@ -205,13 +235,13 @@ class ActiveLearning:
                 iteration.save_pickle()
                 self.al_iterations.append(iteration)
                 self.send_push_notification(f"Active Learning {self.run_name}: Iteration {it}/{self.max_iterations} completed.")
-                if os.path.exists(self.run_dir, "STOP"):
-                    print(f"Active Learning: STOP file found. Stopping iterations.") if self.verbose else None
+                if os.path.exists(os.path.join(self.run_dir, "STOP")):
+                    self.log_line("STOP file found. Stopping iterations.") 
                     break
             except Exception as e:
                 self.send_push_notification(f"Active Learning: Error in iteration {it}: {str(e)}")
                 raise
-            print(f"Active Learning {iter_name}: Completed.") if self.verbose else None
+            self.log_line(f"{iter_name}: Completed.") 
 
 
 class ActiveLearningMLFFIteration:
@@ -237,31 +267,17 @@ class ActiveLearningMLFFIteration:
 
         self.dft = []
         self.mlff = None
-        self.metad_encoder = None
+        self.metad_engine = None
         self.md = []
         self.verbose = verbose
         self.file_dir = os.path.dirname(__file__)
         self.status = "INITIALIZED"
-        self.md_fail_check = {
-            "iterval": 1,
-            "filename": "COLVAR.fixed",
-            "column_index": 1,
-            "criterion_type": 'greater',
-            "threshold": 0.7
-        }
-        self.md_fail_frame_check = {
-            "method": 'COLVAR',
-            "colvar_file": "COLVAR.fixed",
-            "kwargs": {
-                "metric": "rmsd",
-                "criterion_type": 'greater',
-                "threshold": 0.5
-                },
-        }
+        self.md_fail_check = meta["md_fail_check"]
+        self.md_fail_frame_check = meta["md_fail_frame_check"]
         self.dft_fail_check = None
         
         self.execution_script = OrderedDict()
-        self.execution_script["DFT_START"] = self.step_dft_start
+        self.execution_script["DFT_STARTED"] = self.step_dft_start
         self.execution_script["DFT_FINISHED"] = self.step_dft_finished
         self.execution_script["DFT_COMPLETED"] = self.step_dft_completed
         self.execution_script["DFT_DONE"] = self.step_dft_done
@@ -292,15 +308,27 @@ class ActiveLearningMLFFIteration:
                     if module.mlff is not None:
                         self.set_mlengine("nequip")
                         self.mlff.load_from_module(module.mlff)
-                    if module.metad_encoder is not None:
-                        self.set_colvarengine("ce")
-                        self.metad_encoder.load_from_module(module.metad_encoder)
+                    if hasattr(module, "metad_engine"):
+                        if module.metad_engine is not None:
+                            mod_type = list(ALLMODULES.keys())[list(ALLMODULES.values()).index(module.metad_engine.__class__)]
+                            self.set_colvarengine(mod_type)
+                            if mod_type in ["ce"]:
+                                self.metad_engine.load_from_module(module.metad_engine)
+                    elif module.metad_encoder is not None:
+                        mod_type = list(ALLMODULES.keys())[list(ALLMODULES.values()).index(module.metad_engine.__class__)]
+                        self.set_colvarengine(mod_type)
+                        if mod_type in ["ce"]:
+                            self.metad_engine.load_from_module(module.metad_encoder)
                     if len(module.md) > 0:
                         repl = len(module.md)
                         self.set_mdengine("lammps", replicas=repl)
                         for i in range(len(module.md)):
                             self.md[i].load_from_module(module.md[i])
                     self.status = module.status
+    
+    def log_line(self, line):
+        entity_name = f"Active learning"
+        print(f"{entity_name} {self.run_name} {self.iter_name}: {line}") if self.verbose else None
 
     @staticmethod
     def wait_for_runs(runs):
@@ -340,13 +368,8 @@ class ActiveLearningMLFFIteration:
         for run in runs:
             status = run.check_status()
             if status not in all_pass_criteria:
-                if status == "FAILED" and run in self.md:
-                    cancel_criterion_reached = run.get_check_from_file(filename=self.md_fail_check["filename"],
-                                    column_index=self.md_fail_check["column_index"],
-                                    criterion_type=self.md_fail_check["criterion_type"],
-                                    threshold=self.md_fail_check["threshold"])
-                    # print(f"Criterion check: {run.run_name} - {run.status} - {cancel_criterion_reached}")
-                    if cancel_criterion_reached:
+                if run in self.md:
+                    if run.get_completed_nsteps() > 5:
                         continue
                 return False
         return True
@@ -366,9 +389,9 @@ class ActiveLearningMLFFIteration:
                                     criterion_type=self.md_fail_check["criterion_type"],
                                     threshold=self.md_fail_check["threshold"])
                 # print(f"Cycle check: {run.run_name} - {run.status}")
-                sleep(self.md_fail_check["iterval"])
                 if run.is_job_running():
                     done = False
+            sleep(self.md_fail_check["iterval"])
 
     def run_ready(self):
         ready = True and len(self.dft) > 0
@@ -401,12 +424,12 @@ class ActiveLearningMLFFIteration:
             perturb = 0.08
             dft_dir = os.path.abspath(os.path.join(self.iter_dir, "dft"))
             if previous_iter is None:
-                print(f"Active Learning {self.iter_name}: No previous iteration. Setting up DFT of relaxed structure") if self.verbose else None
+                self.log_line(f"No previous iteration. Setting up DFT of relaxed structure") 
                 structure = os.path.abspath(os.path.join(self.inputs_dir, "relaxed_structure.pdb"))
             else:
-                print(f"Active Learning {self.iter_name}: Setting up DFT of failed structures from previous iteration {previous_iter.run_name}") if self.verbose else None
+                self.log_line(f"Setting up DFT of failed structures from previous iteration {previous_iter.run_name}") 
                 structures = previous_iter.get_all_fail_frame_paths()
-                assert len(structures) == replicas, f"Active Learning {self.iter_name}: Number of structures in previous iteration {len(structures)} does not match number of replicas {n_replicas}"
+                assert len(structures) == replicas, f"Active Learning {self.iter_name}: Number of structures in previous iteration {len(structures)} does not match number of replicas {replicas}"
                 perturb = None
             
             for walker in range(1, replicas + 1):
@@ -454,16 +477,21 @@ class ActiveLearningMLFFIteration:
             raise ValueError(f"Active Learning {self.iter_name}: ML engine {ml_name} not supported yet.")
     
     def set_colvarengine(self, cv_name):
-        self.metad_encoder = None
+        self.metad_engine = None
         if cv_name == "ce":
             from mlmodels.mlcolvar import MLcolvar_driver # noqa
             
             base_config = os.path.abspath(os.path.join(self.inputs_dir, "mlcolvar.yaml"))
             run_dir = os.path.abspath(os.path.join(self.iter_dir, "mlcolvar"))
-            self.metad_encoder = MLcolvar_driver(input_file=base_config, 
+            self.metad_engine = MLcolvar_driver(input_file=base_config, 
                                 run_name=f"{self.run_name}-{self.iter_name}", 
                                 run_dir=run_dir, 
                                 verbose=True)
+        elif cv_name == "fixed":
+            from colvarengines.fixedcolvar import FixedColvar_driver # noqa
+            
+            plumed_script_path = os.path.abspath(os.path.join(self.inputs_dir, "plumed_fixed.dat"))
+            self.metad_engine = FixedColvar_driver(plumed_script_path = plumed_script_path)
             
         else:
             raise ValueError(f"Active Learning {self.iter_name}: COLVAR engine {cv_name} not supported yet.")
@@ -488,7 +516,7 @@ class ActiveLearningMLFFIteration:
                 md.add_coordinates_file(source=initial_structure, dest="data.lammps")
                 md.add_coordinates_file(source=initial_structure, dest="reference_structure.pdb")
                 md.template_input_script({"${MODEL_NEQUIP}": ml_model,
-                                            "${SEED}": str(random.randint(0, 100))})
+                                            "${SEED}": str(random.randint(1, 100))})
                 md.add_aux_files(source=plumed_file, dest="plumed.dat")
                 self.md.append(md)
         else:
@@ -505,7 +533,7 @@ class ActiveLearningMLFFIteration:
         self.status = "DFT_STARTED"
     
     def step_dft_finished(self):
-        print(f"Active Learning {self.iter_name}: Waiting for DFT calculations...") if self.verbose else None
+        self.log_line(f"Waiting for DFT calculations...") 
         self.wait_for_runs(self.dft)
         self.status = "DFT_FINISHED"
     
@@ -528,37 +556,37 @@ class ActiveLearningMLFFIteration:
         self.status = "MLFF_STARTED"
     
     def step_colvar_start(self):
-        if self.metad_encoder is None:
+        if self.metad_engine is None or not self.metad_engine.requires_training():
             return
-        self.metad_encoder.set_train_data(self.mlff.get_train_data_file())
-        self.metad_encoder.run()
-        self.pickle_module(self.metad_encoder)
+        self.metad_engine.set_train_data(self.mlff.get_train_data_file())
+        self.metad_engine.run()
+        self.pickle_module(self.metad_engine)
         self.status = "COLVAR_STARTED"
     
     def step_mlff_finished(self):
-        print(f"Active Learning {self.iter_name}: Waiting for MLFF Training...") if self.verbose else None
+        self.log_line(f"Waiting for MLFF Training...") 
         self.wait_for_runs([self.mlff])
-        if self.metad_encoder is not None:
-            self.wait_for_runs([self.metad_encoder])
+        if self.metad_engine is not None and self.metad_engine.requires_training():
+            self.wait_for_runs([self.metad_engine])
         self.status = "MLFF_FINISHED"
     
     def step_mlff_completed(self):
         if not self.check_all_completed([self.mlff]):
             raise RuntimeError(f"Active Learning {self.iter_name}: MLFF training did not complete successfully.")
-        if self.metad_encoder is not None and not self.check_all_completed([self.metad_encoder]):
+        if self.metad_engine is not None and self.metad_engine.requires_training() and not self.check_all_completed([self.metad_engine]):
             raise RuntimeError(f"Active Learning {self.iter_name}: COLVAR training did not complete successfully.")
         self.pickle_module(self.mlff)
         self.status = "MLFF_COMPLETED"
     
     def step_md_start(self):
         for md_replica in self.md:
-            md_replica.set_enhanced_sampler(self.metad_encoder) if self.metad_encoder is not None else None
+            md_replica.set_enhanced_sampler(self.metad_engine) if self.metad_engine is not None else None
             md_replica.run()
             self.pickle_module(md_replica)
         self.status = "MD_STARTED"
     
     def step_md_finished(self):
-        print(f"Active Learning {self.iter_name}: Waiting for MD simulations...") if self.verbose else None
+        self.log_line(f"Waiting for MD simulations...") 
         self.md_criterion_check()
         self.status = "MD_FINISHED"
     
@@ -586,7 +614,7 @@ class ActiveLearningMLFFIteration:
             if self.force_fresh:
                 raise ValueError(f"Active Learning {self.iter_name}: Module status is not initialized.")
             if self.status == "COMPLETED":
-                print(f"Active Learning {self.iter_name}: Module already completed in previous run.") if self.verbose else None
+                self.log_line(f"Module already completed in previous run.") 
                 return True
             if self.status not in self.execution_script.keys():
                 raise ValueError(f"Active Learning {self.iter_name}: Invalid status {self.status}")
@@ -598,7 +626,7 @@ class ActiveLearningMLFFIteration:
             if skip_steps > 0:
                 skip_steps -= 1
                 continue
-            print(f"Active Learning {self.iter_name}: Executing {step}") if self.verbose else None
+            self.log_line(f"Executing {step}") 
             stepfunct()
             self.save_pickle()
             

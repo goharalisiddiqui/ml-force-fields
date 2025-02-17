@@ -1,0 +1,47 @@
+units metal
+atom_style full
+boundary f f f
+
+newton off
+read_data data.lammps
+
+pair_style nequip
+pair_coeff * * mlff.pth H C Pd N
+timestep 0.0005 #0.5fs timestep
+mass 1  1.00784
+mass 2  12.011
+mass 3  106.42
+mass 4  14.0067
+group all type 1 2 3 4
+
+minimize 0.0 0.0 1000 10000
+reset_timestep 0
+
+#fix 1 all plumed plumedfile plumed.dat outfile plumed.out # Use plumed
+fix 2 all langevin 300 300 0.1 4242
+fix 3 all nve
+fix 4 all recenter INIT INIT INIT
+
+# These are fixes to hold the bonds between the Pd and the N atoms
+fix holdem all restrain bond 1 3 2000.0 2000.0 2.08 2.08 &
+                        bond 1 6 2000.0 2000.0 2.08 2.08 &
+                        bond 1 10 2000.0 2000.0 2.08 2.08 &
+                        bond 1 12 2000.0 2000.0 2.08 2.08 &
+                        bond 2 4 2000.0 2000.0 2.08 2.08 &
+                        bond 2 7 2000.0 2000.0 2.08 2.08 &
+                        bond 2 11 2000.0 2000.0 2.08 2.08 &
+                        bond 2 13 2000.0 2000.0 2.08 2.08
+###############################################################
+
+thermo_style custom step cpu pe ke etotal temp density press vol
+thermo 10
+thermo_modify flush yes
+
+dump myDump all atom 10 lammps.traj # Timestep should match that of the plumed file
+velocity all create 300 4242
+
+neighbor 1.0 bin
+neigh_modify delay 5 every 1
+
+run 2000000 # 2000 steps are 1 ps
+write_dump all custom output.dump id type x y z fx fy fz

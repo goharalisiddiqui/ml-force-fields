@@ -10,14 +10,16 @@ from activelearning import ActiveLearning
 AUTH_FILE = os.environ.get('AUTH_FILE', None)
 
 settings = {}
-settings['cp2k_EPS_SCF'] = 1.0E-4
-settings['metad'] = True
+settings['cp2k_EPS_SCF'] = 1.0E-6
+settings['metad'] = False
 settings['n_replicas'] = 10
-al_module = ActiveLearning(system_name='Pd-cage-endoN',
-                           run_name='run4',
+settings['specorder'] = ["H", "C", "Pd", "N"]
+al_module = ActiveLearning(system_name='Pd-cage-endoC',
+                           run_name='Pdcage-endoC_run1',
                            max_iterations=10,
                            verbose=True,
                            force_fresh=False,
+                           modules=['cp2k', 'nequip', 'fixed', 'lammps'],
                            push_notification_credentials_file=AUTH_FILE,
                            settings=settings)
 al_module.execute()

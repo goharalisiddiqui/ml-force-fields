@@ -1,0 +1,81 @@
+units metal
+atom_style full
+newton off
+
+read_data data.lammps nocoeff &
+    extra/atom/types 2 extra/bond/types 1 extra/angle/types 1 &
+    extra/bond/per/atom 2 extra/angle/per/atom 1 extra/special/per/atom 2
+
+pair_style hybrid nequip lj/cut/coul/cut 8.0
+pair_coeff *4 *4 nequip ./mlff.pth H C Pd N
+
+# L-J coefficient for water
+pair_coeff 5 5 lj/cut/coul/cut 0.1521 3.1507
+pair_coeff 6 6 lj/cut/coul/cut 0.0    1.0
+pair_coeff 5 6 lj/cut/coul/cut 0.0    1.0
+
+# L-J coefficient between water and Pd-cage
+pair_coeff 5 1 lj/cut/coul/cut 0.0    1.0
+pair_coeff 5 2 lj/cut/coul/cut 0.0    1.0
+pair_coeff 5 3 lj/cut/coul/cut 0.0    1.0
+pair_coeff 5 4 lj/cut/coul/cut 0.0    1.0
+pair_coeff 6 1 lj/cut/coul/cut 0.0    1.0
+pair_coeff 6 2 lj/cut/coul/cut 0.0    1.0
+pair_coeff 6 3 lj/cut/coul/cut 0.0    1.0
+pair_coeff 6 4 lj/cut/coul/cut 0.0    1.0
+
+mass 1  1.00784
+mass 2  12.011
+mass 3  106.42
+mass 4  14.0067
+mass 5  15.9994
+mass 6  1.008
+group all type 1 2 3 4 5 6
+
+bond_style zero
+bond_coeff 1 0.9574
+
+angle_style zero
+angle_coeff 1 104.52
+
+molecule water tip3p.mol
+create_atoms 0 random 1000 34564 NULL mol water 25367 overlap 1.33
+#create_atoms 0 box mol water 25367 overlap 1.33
+
+write_dump all xyz system.xyz modify sort id element C H N Pd O H
+
+#fix rigid all shake 0.001 10 10000 b 1 a 1
+#minimize 0.0 0.0 1000 10000
+
+#reset_timestep 0
+#timestep 0.0005 #0.5fs timestep
+
+#fix 2 all langevin 300 300 0.1 42
+#fix 3 all nve
+#fix 4 all recenter INIT INIT INIT
+
+#thermo_style custom step cpu pe ke etotal temp density press vol
+#thermo 10
+
+#dump myDump all atom 10 lammps.traj # Timestep should match that of the plumed file
+
+#velocity all create 300 42
+
+#neighbor 1.0 bin
+#neigh_modify delay 5 every 1
+
+#run 2000 # 2000 steps are 1 ps
+#write_dump all custom output.dump id type x y z fx fy fz
+
+
+
+
+
+
+
+# region box block -5 5 -5 5 -5 5
+# create_box 2 box bond/types 1 angle/types 1 &
+#             extra/bond/per/atom 2 extra/angle/per/atom 1 extra/special/per/atom 2
+# write_dump all xyz system.xyz modify sort id element O H
+# velocity all create 300.0 5463576
+# fix integrate all nvt temp 300 300 100.0

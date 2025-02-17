@@ -10,8 +10,8 @@ from utils.fs import *
 
 def parse_args():
     parser = argparse.ArgumentParser(description='Convert trajectory file format')
-    parser.add_argument('-input','-i', type=str, required=True, help='Input trajectory file')
-    parser.add_argument('-output','-o', type=str, required=True, help='Output trajectory file')
+    parser.add_argument('--input','-i', type=str, required=True, help='Input trajectory file')
+    parser.add_argument('--output','-o', type=str, required=True, help='Output trajectory file')
     parser.add_argument("--meta",
                         metavar="KEY=VALUE",
                         nargs='*',

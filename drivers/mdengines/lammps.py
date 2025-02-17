@@ -17,13 +17,60 @@ class lammps_driver(base_driver):
                                "time": "3:00:00", 
                                "mem": "20G"}
         
-        self.slurm_preamble = ['conda deactivate || true']
+        self.slurm_preamble = []
+        self.slurm_preamble.append('deactivate || true')
+        self.slurm_preamble.append('conda deactivate || true')
+        self.slurm_preamble.append('module purge')
+        self.slurm_preamble.append('module load spack_x86_64_v3')
         self.slurm_modules = ['lammps/20240207-plumed']
-        self.slurm_commands = [f"lmp -i {self.input_filename}"]
+        self.slurm_commands = [f"srun -n $SLURM_NTASKS lmp -i {self.input_filename}"]
         self.enhanced_sampler = None
+        
+    # FIXME: This function is a temporary fix. This should be done in a proper way
+    def is_fail_frame_criterion_reached(self, method, save_pdb, **kwargs):
+        if not os.path.exists(f"{self.run_dir}/lammps.traj"):
+            return False
+        
+        if method == "COLVAR":
+            colvar_file = kwargs.get("colvar_file", "COLVAR.fixed")
+            if not os.path.exists(f"{self.run_dir}/{colvar_file}"):
+                return False
+
+            kwargs = kwargs if kwargs is not None else {}
+            metric = kwargs.get("metric", "CV")
+            criterion_type = kwargs.get("criterion_type", 'greater')
+            threshold = kwargs.get("threshold", 0.5)
+            
+            metric_values = plumed_outfile_reader(f"{self.run_dir}/{colvar_file}", columns=[metric])
+            
+            traj = self.read_trajectory_file(f"{self.run_dir}/lammps.traj", use_meta=True)
+            
+            if save_pdb:
+                pdbtraj = ase_to_pdb(traj)
+                with open(f"{self.run_dir}/traj.pdb", 'w') as f:
+                    f.write(pdbtraj)
+                self.log_line(f"Created pdb trajectory at {self.run_dir}/traj.pdb")
+            
+            if len(metric_values) != len(traj):
+                traj = traj[:len(metric_values)]
+            
+            if criterion_type == 'greater':
+                reject_criterion = lambda x: x > threshold
+            elif criterion_type == 'lesser':
+                reject_criterion = lambda x: x < threshold
+            else:
+                raise ValueError(f"LAMMPS {self.run_name}: Criterion type {criterion_type} not recognized.")
+            
+            metric_values = metric_values[metric].to_numpy()
+            fail_index = np.argmax(reject_criterion(metric_values))
+            
+            # print(f"\n\n {reject_criterion(metric_values[fail_index])} \n\n")
+            
+            return reject_criterion(metric_values[fail_index])
+        
             
     def create_fail_frame(self, method, save_pdb=False, **kwargs):
-        if self.status not in ["COMPLETED", "CANCELLED", "FAILED"]:
+        if self.status not in ["COMPLETED", "CANCELLED", "FAILED", "TIMEOUT"]:
             raise ValueError(f"LAMMPS {self.run_name}: Run status is {self.status} not COMPLETED, CANCELLED or FAILED. Cannot create fail frame.")
         if not os.path.exists(f"{self.run_dir}/lammps.traj"):
             raise FileNotFoundError(f"LAMMPS {self.run_name}: Completed LAMMPS trajectory file not found.")
@@ -63,9 +110,10 @@ class lammps_driver(base_driver):
                 raise ValueError(f"LAMMPS {self.run_name}: Criterion type {criterion_type} not recognized.")
             
             metric_values = metric_values[metric].to_numpy()
-            fail_index = np.argmax(reject_criterion(metric_values))
+            fail_index = np.where(reject_criterion(metric_values) == True)[0]
+            fail_index = fail_index[0] if len(fail_index) > 0 else -1 
             
-            if fail_index == len(metric_values) - 1:
+            if fail_index == -1:
                 self.log_line("No frame failed the accept criterion. Taking last frame.")
             else:
                 self.log_line(f"Frame number {fail_index + 1} is the fail frame.")
@@ -99,8 +147,9 @@ class lammps_driver(base_driver):
                                    template={"${LOAD_SECTION}": templ})
             self.template_aux_file(dest="plumed.dat", 
                                    template={"${METAD_SECTION}": self.enhanced_sampler.get_plumed_section()})
-            self.add_binary_file(source=self.enhanced_sampler.get_encoder_path(), 
-                               dest="encoder.pt")
+            if self.enhanced_sampler.requires_training():
+                self.add_binary_file(source=self.enhanced_sampler.get_encoder_path(), 
+                                   dest="encoder.pt")
         super().run(dry_run=dry_run)
         
         
@@ -109,6 +158,12 @@ class lammps_driver(base_driver):
         if not os.path.exists(ffpath):
             raise FileNotFoundError(f"LAMMPS {self.run_name}: Fail frame not found at {ffpath}")
         return ffpath
+    
+    def get_completed_nsteps(self):
+        if not os.path.exists(f"{self.run_dir}/lammps.traj"):
+            return 0
+        traj = self.read_trajectory_file(f"{self.run_dir}/lammps.traj", use_meta=True)
+        return len(traj)
             
             
             

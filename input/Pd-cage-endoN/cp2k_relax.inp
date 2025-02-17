@@ -3,7 +3,7 @@
 ! settings
 &GLOBAL
 	PRINT_LEVEL LOW
-	PROJECT_NAME Pd_cage
+	PROJECT_NAME Pd_cage_endoC
 	RUN_TYPE GEO_OPT
 &END GLOBAL
 

@@ -1,4 +1,5 @@
 import os 
+import os 
 from time import sleep
 import shutil
 from fs import *
@@ -31,14 +32,15 @@ class SolvatedMD:
         ###################################################
         # Check if all necessary input files are present
         ###################################################
-        input_files = ["lammps_solvated.in", "relaxed_structure.pdb"]
+        input_files = ["lammps.in", "relaxed_structure.pdb"]
         check = [os.path.exists(os.path.join(system_input_dir, file)) for file in input_files]
-        assert all(check), f"Active Learning: Missing input files {[a for a in input_files if check[input_files.index(a)] == False]}"
+        assert all(check), f"Solvated MD: Missing input files {[a for a in input_files if check[input_files.index(a)] == False]}"
         
         ###################################################
         # Make the run directory
         ###################################################
         if not os.path.exists(run_root):
+            os.makedirs(run_root)
             os.makedirs(run_root)
         run_dir = os.path.join(run_root, run_name)
         
@@ -58,9 +60,9 @@ class SolvatedMD:
         # Check if iterations exist from previous run
         ###################################################
         if os.path.exists(run_dir):
-            raise ValueError(f"Active Learning: Run directory {run_dir} already exists.")
+            raise ValueError(f"Solvated MD: Run directory {run_dir} already exists.")
             # backup_move(run_dir)
-            # print(f"Active Learning: Backed up existing run directory {run_dir}") if verbose else None
+            # print(f"Solvated MD: Backed up existing run directory {run_dir}") if verbose else None
         os.makedirs(run_dir, exist_ok=True)
             
         ###################################################
@@ -78,6 +80,7 @@ class SolvatedMD:
         self.external_files = external_files
         self.meta = settings
         self.md = None
+        self.file_dir = os.path.dirname(os.path.abspath(__file__))
         
 
         ###################################################
@@ -85,7 +88,7 @@ class SolvatedMD:
         ###################################################
         structure = pdb_to_ase(os.path.join(system_input_dir, "relaxed_structure.pdb"))
         if len(structure) != 1:
-            raise ValueError(f"Active Learning: More than one structure found in relaxed_structure.pdb")
+            raise ValueError(f"Solvated MD: More than one structure found in relaxed_structure.pdb")
         structure = structure[0]
         coordinates = structure.get_positions()
         cell = structure.get_cell()
@@ -99,9 +102,8 @@ class SolvatedMD:
             cell = array([[x, 0, 0], [0, y, 0], [0, 0, z]]).astype(float)
         self.meta["cell"] = cell
         self.meta["specorder"] = ["H", "C", "Pd", "N"]
+        self.meta["specorder_full"] = ["H", "C", "Pd", "N", "O", "H"]
         self.meta["lammps_atom_style"] = "full"
-        if "metad" not in self.meta:
-            self.meta["metad"] = False
         
         ###################################################
         # Setting up push notifications
@@ -115,11 +117,11 @@ class SolvatedMD:
                     cred[key] = value
             if all([key in cred for key in ["pushover_token", "pushover_user"]]):
                 self.push_creds = cred 
-                print("Active Learning: Push notifications enabled.") if verbose else None
+                print("Solvated MD: Push notifications enabled.") if verbose else None
             else:
-                print("Active Learning: Credentials file for push notifications present but unuseable.") if verbose else None
+                print("Solvated MD: Credentials file for push notifications present but unuseable.") if verbose else None
         else:
-            print("Active Learning: Could not get credentials for push notification.") if verbose else None  
+            print("Solvated MD: Could not get credentials for push notification.") if verbose else None  
 
 
     def send_push_notification(self, message):
@@ -137,9 +139,9 @@ class SolvatedMD:
     def execute(self):
         
         self.set_mdengine(self.module)
-        self.md.run(dry_run=True)
+        self.md.run(dry_run=False)
         print(f"Solvated MD {self.run_name}: MD engine started.")
-        self.wait_for_runs([self.md])
+        # self.wait_for_runs([self.md])
         self.send_push_notification(f"Solvated MD {self.run_name}: MD engine finished.")
     
     def set_mdengine(self, md_name):
@@ -148,7 +150,7 @@ class SolvatedMD:
             from mdengines.lammps import lammps_driver
             
             md_dir = os.path.abspath(os.path.join(self.run_dir, "md_solvated"))
-            input_file = os.path.abspath(os.path.join(self.system_input_dir, "lammps_solvated.in"))
+            input_file = os.path.abspath(os.path.join(self.system_input_dir, "lammps.in"))
             initial_structure = os.path.abspath(os.path.join(self.system_input_dir, "relaxed_structure.pdb"))
             md = lammps_driver(input_file = input_file, 
                                     run_name=self.run_name + f"_solvated",
@@ -177,6 +179,8 @@ class SolvatedMD:
                 md.slurm_commands.append(command)
             md.meta
             self.md = md
+            script_path = os.path.abspath(os.path.join(self.file_dir, "../short_scripts/trajconv.py"))
+            md.slurm_commands.append(f"python {script_path} -i lammps.traj -o traj.pdb --meta specorder=\"{' '.join(self.meta['specorder_full'])}\"")
         else:
             raise ValueError(f"Solvated MD {self.run_name}: MD engine {md_name} not supported yet.")
         
