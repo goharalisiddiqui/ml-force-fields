@@ -1,5 +1,4 @@
 import os 
-import os 
 from time import sleep
 import shutil
 from fs import *
@@ -27,7 +26,7 @@ class SingleMD:
         assert input_root.startswith('/'), "input root must be an absolute path"
         assert run_root, "run root must be a non-empty string"
         system_input_dir = os.path.join(input_root, system_name)
-        assert os.path.exists(system_input_dir), "Input for the system {system_name} not found."
+        assert os.path.exists(system_input_dir), f"Input for the system {system_name} not found."
         assert isinstance(settings, dict), "Settings must be a dictionary."
         
         ###################################################

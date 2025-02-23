@@ -5,6 +5,7 @@ from ase.io import write as ase_write
 from ase.io.lammpsdata import write_lammps_data
 from ase.io.proteindatabank import write_proteindatabank
 from ase.io.extxyz import write_extxyz
+from ase.io.xyz import write_xyz
 from io import StringIO
 from numpy import array,squeeze
 
@@ -57,10 +58,16 @@ def xyz_to_ase(xyz_file):
         raise FileNotFoundError(f"File {xyz_file} not found.")
     return ase_read(xyz_file, format="extxyz", index=':')
 
-def ase_to_xyz(atoms):
+def ase_to_xyz(atoms, extxyz=True):
     ofile = StringIO()
     if isinstance(atoms, list):
-        write_extxyz(ofile, atoms)
+        if extxyz:
+            write_extxyz(ofile, atoms)
+        else:
+            write_xyz(ofile, atoms)
     else:
-        write_extxyz(ofile, [atoms])
+        if extxyz:
+            write_extxyz(ofile, [atoms])
+        else:
+            write_xyz(ofile, [atoms])
     return ofile.getvalue()

@@ -14,9 +14,9 @@ settings["specorder"] = ["H", "C", "Pd", "N"]
 settings["lammps_atom_style"] = "full"
 
 al_module = SingleMD(system_name='Pd-cage-endoN',
-                           run_name='Pdcage-endoN-long-2',
+                           run_name='Pdcage-endoN-long-4',
                            additional_files=['plumed.dat'],
-                           external_files={'mlff.pth': '/mnt/projects/sne/Gohar/5.PROJECT_ML_Potentials_for_MOFs/mlff_framework/runs/run6/iter20/mlff/mlff_deployed.pth'},
+                           external_files={'mlff.pth': '/mnt/projects/sne/Gohar/5.PROJECT_ML_Potentials_for_MOFs/mlff_framework/runs/Pdcage-endoN_singlemlff/mlff/mlff_deployed.pth'},
                            verbose=True,
                            push_notification_credentials_file=AUTH_FILE,
                            input_filename='lammps_long.in',

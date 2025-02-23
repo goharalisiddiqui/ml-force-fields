@@ -110,7 +110,7 @@ class base_driver:
             raise ValueError(self.get_log_lines(f"Unsupported file type for {source}"))
         return data
 
-    def prepare_coordinates_file(self, source: Atoms, dest: str, use_meta=False):
+    def prepare_coordinates_file(self, source: Atoms, dest: str, use_meta=False, extxyz=True):
         if not isinstance(source, Atoms):
             raise ValueError(self.get_log_lines(f"Source must be an ASE Atoms object."))
         cell = source.get_cell()
@@ -136,14 +136,18 @@ class base_driver:
         elif dest.endswith(".pdb"):
             output = ase_to_pdb(source)
         elif dest.endswith(".xyz"):
-            output = ase_to_xyz(source)
+            output = ase_to_xyz(source, extxyz=extxyz)
         else:
             raise ValueError(self.get_log_lines(f"Unsupported file type for {dest}"))
         return output
     
-    def add_coordinates_file(self, source : str, dest: str, perturb=None):
+    def add_coordinates_file(self, source, dest: str, perturb=None, extxyz=True):
         dest = str(dest)
-        data = self.read_trajectory_file(source, use_meta=True)
+        
+        if isinstance(source, Atoms):
+            data = [source]
+        else:
+            data = self.read_trajectory_file(source, use_meta=True)
         
         if len(data) > 1:
             print(f"{type(self).__name__} {self.run_name}: Warning: Multiple frames found in coordinates file {source}. Using the first frame.")
@@ -152,7 +156,7 @@ class base_driver:
         if perturb is not None:
             data.set_positions(data.get_positions() + np.random.uniform(-perturb, perturb, data.get_positions().shape))
         
-        output = self.prepare_coordinates_file(data, dest, use_meta=True)
+        output = self.prepare_coordinates_file(data, dest, use_meta=True, extxyz=extxyz)
         self.coordinate_files[dest] = output.split("\n")
         
         self.log_line(f"Added coordinates file {source} as {dest}")

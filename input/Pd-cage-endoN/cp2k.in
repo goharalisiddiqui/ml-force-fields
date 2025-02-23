@@ -15,10 +15,11 @@
 
 	! Parameter needed by dft programs
 	&DFT
-		MULTIPLICITY 1
 		BASIS_SET_FILE_NAME BASISSETS
 		POTENTIAL_FILE_NAME GTH_POTENTIALS
 		UKS F ! Whether to run unrestricted Kohn Sham (i.e. spin polarized)
+		MULTIPLICITY 1
+		CHARGE 4
 
 		! Parameters needed to set up the Quickstep
 		! framework

@@ -11,10 +11,10 @@ AUTH_FILE = None#os.environ.get('AUTH_FILE', None)
 
 settings = {}
 settings["specorder"] = ["H", "C", "Pd", "N"]
-settings["lammps_atom_style"] = "atomic"
+settings["lammps_atom_style"] = "full"
 
 al_module = SingleMD(system_name='Pd-cage-endoC',
-                           run_name='Pdcage-endoC-long',
+                           run_name='Pdcage-endoC-long-2',
                            additional_files=['plumed.dat'],
                            external_files={'mlff.pth': '/mnt/projects/sne/Gohar/5.PROJECT_ML_Potentials_for_MOFs/mlff_framework/runs/Pdcage-endoC_run1/iter20/mlff/mlff_deployed.pth'},
                            verbose=True,

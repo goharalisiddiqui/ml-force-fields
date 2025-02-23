@@ -23,14 +23,14 @@ fix 3 all nve
 fix 4 all recenter INIT INIT INIT
 
 # These are fixes to hold the bonds between the Pd and the N atoms
-fix holdem all restrain bond 1 3 2000.0 2000.0 2.08 2.08 &
-                        bond 1 6 2000.0 2000.0 2.08 2.08 &
-                        bond 1 10 2000.0 2000.0 2.08 2.08 &
-                        bond 1 12 2000.0 2000.0 2.08 2.08 &
-                        bond 2 4 2000.0 2000.0 2.08 2.08 &
-                        bond 2 7 2000.0 2000.0 2.08 2.08 &
-                        bond 2 11 2000.0 2000.0 2.08 2.08 &
-                        bond 2 13 2000.0 2000.0 2.08 2.08
+# fix holdem all restrain bond 1 3 2000.0 2000.0 2.08 2.08 &
+#                        bond 1 6 2000.0 2000.0 2.08 2.08 &
+#                        bond 1 10 2000.0 2000.0 2.08 2.08 &
+#                        bond 1 12 2000.0 2000.0 2.08 2.08 &
+#                        bond 2 4 2000.0 2000.0 2.08 2.08 &
+#                        bond 2 7 2000.0 2000.0 2.08 2.08 &
+#                        bond 2 11 2000.0 2000.0 2.08 2.08 &
+#                        bond 2 13 2000.0 2000.0 2.08 2.08
 ###############################################################
 
 thermo_style custom step cpu pe ke etotal temp density press vol
