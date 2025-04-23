@@ -227,7 +227,7 @@ class DftArray:
             dft.slurm_settings['cpus-per-task'] = "8"
             
         else:
-            raise ValueError(f"DFT Array {self.run_name}: DFT engine {driver_name} not supported yet.")
+            raise ValueError(f"DFT Array {self.run_name}: DFT engine {self.module} not supported yet.")
         return dft
         
     @staticmethod

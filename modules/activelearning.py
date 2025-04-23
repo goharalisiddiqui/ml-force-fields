@@ -18,6 +18,9 @@ from mlmodels.mlcolvar import MLcolvar_driver
 from colvarengines.fixedcolvar import FixedColvar_driver
 from mdengines.lammps import lammps_driver
 
+
+DRY_RUN = False
+
 ALLMODULES = {
     "cp2k": cp2k_driver,
     "nequip": nequip_driver,
@@ -33,15 +36,23 @@ class ActiveLearning:
                  input_root: str = os.path.dirname(os.path.dirname(__file__)) + "/input",
                  run_root: str = os.path.dirname(os.path.dirname(__file__)) + "/runs",
                  force_fresh = True,
+                 base_mlff: str = None,
                  modules: List[str] = ['cp2k', 'nequip', 'ce', 'lammps'],
                  verbose: bool = False,
                  push_notification_credentials_file: str = None,
                  settings = {}):
+        
+        ###################################################
+        # Check if all necessary inputs are present
+        ###################################################
         assert not None in [system_name, run_name, max_iterations, input_root, verbose]
         assert input_root.startswith('/'), "input root must be an absolute path"
         assert run_root, "run root must be a non-empty string"
         system_input_dir = os.path.join(input_root, system_name)
         assert os.path.exists(system_input_dir), "Input for the system {system_name} not found."
+        if base_mlff is not None:
+            assert base_mlff.startswith('/'), "base_mlff must be an absolute path"
+            assert os.path.exists(base_mlff), f"Base MLFF folder {base_mlff} not found."
         
         ###################################################
         # Check if all necessary input files are present
@@ -61,7 +72,7 @@ class ActiveLearning:
         # Copy stdout and stderr to a log file
         ###################################################
         log_file = os.path.join(run_dir, f"alc.log")
-        if os.path.exists(log_file):
+        if os.path.exists(log_file) and not force_fresh:
             backup_move(log_file)
         tee = subprocess.Popen(["tee", log_file], stdin=subprocess.PIPE)
         # Cause tee's stdin to get a copy of our stdin/stdout (as well as that
@@ -72,18 +83,17 @@ class ActiveLearning:
         ###################################################
         # Check if iterations exist from previous run
         ###################################################
-        n_modules_to_load = 0
         if os.path.exists(run_dir):
             if force_fresh:
                 backup_move(run_dir)
                 print(f"Active Learning: Backed up existing run directory {run_dir}") if verbose else None
+                os.makedirs(run_dir)
             else:
                 print(f"Active Learning: Checking valid almodule pickled from previous run.") if verbose else None
                 i = 1
                 while os.path.exists(os.path.join(run_dir, f"iter{i}/almodule.pkl")):
                     i += 1
                 print(f"Active Learning: Found {i - 1} valid iterations from previous run. Backing up the rest") if verbose else None
-                n_modules_to_load = i - 1
                 while os.path.exists(os.path.join(run_dir + f"iter{i}")):
                     backup_move(os.path.join(run_dir + f"iter{i}"))
                     i += 1
@@ -105,6 +115,7 @@ class ActiveLearning:
         self.verbose = verbose
         self.meta = {}
         self.al_iterations = []
+        self.base_mlff = base_mlff
         
 
         ###################################################
@@ -186,8 +197,8 @@ class ActiveLearning:
                                                         force_fresh=self.force_fresh, 
                                                         verbose=self.verbose, 
                                                         meta=self.meta)
-                # if it == 11:
-                #     iteration.status = "MD_FINISHED"
+                # if it == 2:
+                #     iteration.status = "DFT_COMPLETED"
                 #     iteration.set_mlengine(self.modules[1],
                 #                            previous_iter=self.al_iterations[-1] if len(self.al_iterations) > 0 else None)
                 #     iteration.set_colvarengine(self.modules[2])
@@ -215,21 +226,32 @@ class ActiveLearning:
                         raise ValueError(f"Active Learning {iter_name}: COLVAR engine not set in loaded iteration but metad is True.")
                     self.log_line(f"Iteration {it} loaded in an incomplete status {iteration.status}. Resuming...") 
                     ## Here we can change the status of a loaded iteration to start from a desired step
-                    # iteration.md[0].slurm_job.job_id = "93395"
+                    # iteration.dft[-1].slurm_job.job_id = "98344"
+                    # iteration.dft[-1].status = "COMPLETED"
+                    if it > 1:
+                        self.base_mlff = None
                 else:
                     iteration.set_dftengine(self.modules[0], 
                                             replicas=self.meta["n_replicas"], 
                                             previous_iter=self.al_iterations[-1] if len(self.al_iterations) > 0 else None)
                     iteration.set_mlengine(self.modules[1],
-                                           previous_iter=self.al_iterations[-1] if len(self.al_iterations) > 0 else None)
+                                        previous_iter=self.al_iterations[-1] if len(self.al_iterations) > 0 else None,
+                                        base_train_data=os.path.join(self.base_mlff, "train_data.xyz") if self.base_mlff is not None else None)
+                    if it > 1:
+                        self.base_mlff = None
                     if self.meta["metad"] == True:
                         iteration.set_colvarengine(self.modules[2])
                     iteration.set_mdengine(self.modules[3], 
-                                           replicas=self.meta["n_replicas"])
+                                           replicas=self.meta["n_replicas"],
+                                           mlff_model=os.path.join(self.base_mlff, "mlff_deployed.pth") if self.base_mlff is not None else None)
                     ## Dirty Manipulations
                     # iteration.status = "MD_FINISHED"
                 if not iteration.run_ready():
                     raise ValueError(f"Active Learning {iter_name}: Error setting up iteration {it}.")
+                if self.base_mlff is not None:
+                    self.log_line(f"Active Learning {iter_name}: Base MLFF set to {self.base_mlff}")
+                    iteration.status = "MLFF_COMPLETED"
+                    iteration.force_fresh = False
                 if not iteration.execute():
                     raise ValueError(f"Active Learning {iter_name}: Error running iteration {it}.")
                 iteration.save_pickle()
@@ -456,12 +478,15 @@ class ActiveLearningMLFFIteration:
         else:
             raise ValueError(f"Active Learning {self.iter_name}: DFT engine {dft_name} not supported yet.")
         
-    def set_mlengine(self, ml_name, previous_iter=None):
+    def set_mlengine(self, ml_name, previous_iter=None, base_train_data = None):
         self.mlff = None
-        if ml_name == "nequip":
+        if ml_name == "nequip" or ml_name == "allegro":
             from mlmodels.nequip import nequip_driver # noqa
             
-            base_config = os.path.abspath(os.path.join(self.inputs_dir, "training_template.yaml"))
+            if ml_name == "allegro":
+                base_config = os.path.abspath(os.path.join(self.inputs_dir, "training_template_allegro.yaml"))
+            else:
+                base_config = os.path.abspath(os.path.join(self.inputs_dir, "training_template_nequip.yaml"))
             run_dir = os.path.abspath(os.path.join(self.iter_dir, "mlff"))
             self.mlff = nequip_driver(input_file = base_config,
                                     run_name=f"{self.run_name}-{self.iter_name}",
@@ -469,7 +494,9 @@ class ActiveLearningMLFFIteration:
                                     verbose=self.verbose,
                                     meta=self.meta)
             # self.mlff.config_update({"max_epochs": 3})
-            if previous_iter is not None:
+            if base_train_data is not None:
+                self.mlff.add_training_data(base_train_data)
+            elif previous_iter is not None:
                 train_data = previous_iter.mlff.get_train_dataset()
                 self.mlff.add_training_data(train_data)
         
@@ -496,7 +523,7 @@ class ActiveLearningMLFFIteration:
         else:
             raise ValueError(f"Active Learning {self.iter_name}: COLVAR engine {cv_name} not supported yet.")
     
-    def set_mdengine(self, md_name, replicas=1):
+    def set_mdengine(self, md_name, replicas=1, mlff_model = None):
         self.md = []
         if md_name == "lammps":
             from mdengines.lammps import lammps_driver
@@ -506,7 +533,10 @@ class ActiveLearningMLFFIteration:
                 input_file = os.path.abspath(os.path.join(self.inputs_dir, "lammps.in"))
                 walker_dir = os.path.join(md_dir, "walker_" + str(walker))
                 initial_structure = os.path.abspath(os.path.join(self.inputs_dir, "relaxed_structure.pdb"))
-                ml_model = self.mlff.get_serialized_model_file(complete_check=False)
+                if mlff_model is None:
+                    ml_model = self.mlff.get_serialized_model_file(complete_check=False)
+                else:
+                    ml_model = mlff_model
                 plumed_file = os.path.abspath(os.path.join(self.inputs_dir, "plumed.dat"))
                 md = lammps_driver(input_file = input_file, 
                                         run_name=self.iter_name + f"_walker{walker}",
@@ -528,7 +558,7 @@ class ActiveLearningMLFFIteration:
     ###################################################
     def step_dft_start(self):
         for dft_replica in self.dft:
-            dft_replica.run()
+            dft_replica.run(dry_run = DRY_RUN)
             self.pickle_module(dft_replica)
         self.status = "DFT_STARTED"
     
@@ -559,7 +589,7 @@ class ActiveLearningMLFFIteration:
         if self.metad_engine is None or not self.metad_engine.requires_training():
             return
         self.metad_engine.set_train_data(self.mlff.get_train_data_file())
-        self.metad_engine.run()
+        self.metad_engine.run(dry_run = DRY_RUN)
         self.pickle_module(self.metad_engine)
         self.status = "COLVAR_STARTED"
     
@@ -581,7 +611,7 @@ class ActiveLearningMLFFIteration:
     def step_md_start(self):
         for md_replica in self.md:
             md_replica.set_enhanced_sampler(self.metad_engine) if self.metad_engine is not None else None
-            md_replica.run()
+            md_replica.run(dry_run = DRY_RUN)
             self.pickle_module(md_replica)
         self.status = "MD_STARTED"
     

@@ -7,3 +7,6 @@
 [submodule "plumed_keywords"]
 	path = plumed_keywords
 	url = git@git.nano.cit.tum.de:ge45daw/plumed_keywords.git
+[submodule "mace"]
+	path = mace
+	url = https://github.com/ACEsuit/mace

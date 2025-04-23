@@ -1,15 +1,39 @@
 import os 
 import os 
 from time import sleep
-import shutil
 from fs import *
-import pickle
 from typing import List, Dict
 import sys
 import subprocess
 from io_coordinates import *
-from collections import OrderedDict
-import http.client, urllib
+import MDAnalysis as mda
+from MDAnalysis.transformations.boxdimensions import set_dimensions
+from MDAnalysis.transformations.translate import center_in_box
+from MDAnalysis.coordinates.LAMMPS import DATAWriter
+import ase
+
+GROMACS_TYPE_TO_LAMMPS_TYPE = {
+    'HA': '1',
+    'CM': '2',
+    'CH': '2',
+    'PD': '3',
+    'Y1': '4',
+    'Y2': '4',
+    'Y3': '4',
+    'Y4': '4',
+    'Y5': '4',
+    'Y6': '4',
+    'Y7': '4',
+    'Y8': '4',
+    'Y9': '4',
+}
+
+LAMMPS_TYPES = {
+    '1': 'H',
+    '2': 'C',
+    '3': 'Pd',
+    '4': 'N',
+}
 
 class SolvatedMD:
     def __init__(self, system_name: str,
@@ -20,6 +44,9 @@ class SolvatedMD:
                  verbose: bool = False,
                  push_notification_credentials_file: str = None,
                  additional_files: List[str] = [],
+                 input_filename: str = 'lammps_solvated.in',
+                 topology_file: str = 'solvate_topol.top',
+                 configuration_file: str = 'solvate_conf.gro',
                  external_files: Dict = {},
                  settings = {}):
         assert not None in [system_name, run_name, input_root, verbose]
@@ -32,7 +59,7 @@ class SolvatedMD:
         ###################################################
         # Check if all necessary input files are present
         ###################################################
-        input_files = ["lammps.in", "relaxed_structure.pdb"]
+        input_files = [input_filename, topology_file, configuration_file]
         check = [os.path.exists(os.path.join(system_input_dir, file)) for file in input_files]
         assert all(check), f"Solvated MD: Missing input files {[a for a in input_files if check[input_files.index(a)] == False]}"
         
@@ -78,6 +105,9 @@ class SolvatedMD:
         self.verbose = verbose
         self.additional_files = additional_files
         self.external_files = external_files
+        self.input_filename = input_filename
+        self.topology_file = topology_file
+        self.configuration_file = configuration_file
         self.meta = settings
         self.md = None
         self.file_dir = os.path.dirname(os.path.abspath(__file__))
@@ -86,9 +116,9 @@ class SolvatedMD:
         ###################################################
         # Collect meta data about the structure
         ###################################################
-        structure = pdb_to_ase(os.path.join(system_input_dir, "relaxed_structure.pdb"))
+        structure = any_to_ase(os.path.join(system_input_dir, configuration_file))
         if len(structure) != 1:
-            raise ValueError(f"Solvated MD: More than one structure found in relaxed_structure.pdb")
+            raise ValueError(f"Solvated MD: More than one structure found in {configuration_file}.")
         structure = structure[0]
         coordinates = structure.get_positions()
         cell = structure.get_cell()
@@ -102,47 +132,42 @@ class SolvatedMD:
             cell = array([[x, 0, 0], [0, y, 0], [0, 0, z]]).astype(float)
         self.meta["cell"] = cell
         self.meta["specorder"] = ["H", "C", "Pd", "N"]
-        self.meta["specorder_full"] = ["H", "C", "Pd", "N", "O", "H"]
+        self.meta["specorder_full"] = ["H", "C", "Pd", "N", "O", "H", "Cl"]
         self.meta["lammps_atom_style"] = "full"
         
-        ###################################################
-        # Setting up push notifications
-        ###################################################
-        if push_notification_credentials_file is not None and os.path.exists(push_notification_credentials_file):
-            cred = {}
-            with open(push_notification_credentials_file, "r") as f:
-                lines = f.readlines()
-                for line in lines:
-                    key, value = line.strip().split("=")
-                    cred[key] = value
-            if all([key in cred for key in ["pushover_token", "pushover_user"]]):
-                self.push_creds = cred 
-                print("Solvated MD: Push notifications enabled.") if verbose else None
-            else:
-                print("Solvated MD: Credentials file for push notifications present but unuseable.") if verbose else None
-        else:
-            print("Solvated MD: Could not get credentials for push notification.") if verbose else None  
 
-
-    def send_push_notification(self, message):
-        if not hasattr(self, "push_creds"):
-            return
-        conn = http.client.HTTPSConnection("api.pushover.net:443")
-        conn.request("POST", "/1/messages.json",
-        urllib.parse.urlencode({
-            "token": self.push_creds["pushover_token"],
-            "user": self.push_creds["pushover_user"],
-            "message": message,
-        }), { "Content-type": "application/x-www-form-urlencoded" })
-        conn.getresponse()
-
-    def execute(self):
-        
+    def execute(self, slurm_settings=None):
         self.set_mdengine(self.module)
+        if slurm_settings is not None:
+            self.md.slurm_settings.update(slurm_settings)
         self.md.run(dry_run=False)
         print(f"Solvated MD {self.run_name}: MD engine started.")
-        # self.wait_for_runs([self.md])
-        self.send_push_notification(f"Solvated MD {self.run_name}: MD engine finished.")
+        
+    def get_initial_ase(self):
+        import numpy as np
+        
+        topol = os.path.abspath(os.path.join(self.system_input_dir, self.topology_file))
+        conf = os.path.abspath(os.path.join(self.system_input_dir, self.configuration_file))
+        u = mda.Universe(topol, topology_format='ITP')
+        u.load_new(conf, format='GRO')
+        u.atoms.types = [GROMACS_TYPE_TO_LAMMPS_TYPE[atom.type] for atom in u.atoms]
+        
+        transform = [
+            set_dimensions(np.array([33, 33, 33, 90, 90, 90])),
+            center_in_box(u.atoms)
+        ]
+                     
+        u.trajectory.add_transformations(*transform)
+        
+        elements = [LAMMPS_TYPES[t] for t in u.atoms.types]
+        
+        atoms = ase.Atoms(symbols=elements, 
+                          positions=u.atoms.positions, 
+                          cell=u.dimensions[:3], 
+                          charges=u.atoms.charges,
+                          pbc=True)
+        
+        return atoms
     
     def set_mdengine(self, md_name):
         self.md = None
@@ -150,13 +175,14 @@ class SolvatedMD:
             from mdengines.lammps import lammps_driver
             
             md_dir = os.path.abspath(os.path.join(self.run_dir, "md_solvated"))
-            input_file = os.path.abspath(os.path.join(self.system_input_dir, "lammps.in"))
-            initial_structure = os.path.abspath(os.path.join(self.system_input_dir, "relaxed_structure.pdb"))
+            input_file = os.path.abspath(os.path.join(self.system_input_dir, self.input_filename))
+            initial_conf = os.path.abspath(os.path.join(self.system_input_dir, self.configuration_file))
             md = lammps_driver(input_file = input_file, 
                                     run_name=self.run_name + f"_solvated",
                                     run_dir=md_dir,
                                     verbose=self.verbose,
                                     meta=self.meta)
+            initial_structure = self.get_initial_ase()
             md.add_coordinates_file(source=initial_structure, dest="data.lammps")
             md.add_coordinates_file(source=initial_structure, dest="reference_structure.pdb")
             for fn, path in self.external_files.items():
@@ -168,19 +194,16 @@ class SolvatedMD:
                 if not os.path.exists(path):
                     raise ValueError(f"Solvated MD {self.run_name}: Additional file {fn} at {path} not found.")
                 md.add_binary_file(source=path, dest=fn)
-            md.slurm_modules = ['openmpi/4.1.6']
-            md.slurm_modules.append('python/3.12')
-            md.slurm_modules.append('cuda/12.2')
-            prev_commands = md.slurm_commands
-            md.slurm_commands = []
-            md.slurm_commands.append('source /mnt/projects/sne/Gohar/software_deck/pyenv-ffmd/bin/activate')
-            md.slurm_commands.append('module load /mnt/projects/sne/Gohar/software_deck/lammps/lib/modulefile')
-            for command in prev_commands:
-                md.slurm_commands.append(command)
             md.meta
-            self.md = md
             script_path = os.path.abspath(os.path.join(self.file_dir, "../short_scripts/trajconv.py"))
-            md.slurm_commands.append(f"python {script_path} -i lammps.traj -o traj.pdb --meta specorder=\"{' '.join(self.meta['specorder_full'])}\"")
+            md.slurm_commands.append(f"python {script_path} -i system.traj -o traj_system.pdb --meta specorder=\"{' '.join(self.meta['specorder_full'])}\"")
+            md.slurm_commands.append(f"python {script_path} -i cage.traj -o traj_cage.pdb --meta specorder=\"{' '.join(self.meta['specorder'])}\"")
+            self.md = md
+            
+            self.md.slurm_settings["partition"] = "gpucloud"
+            self.md.slurm_settings["time"] = "20-00:00:00"
+            self.md.slurm_settings["gres"] = "gpu:1"
+            
         else:
             raise ValueError(f"Solvated MD {self.run_name}: MD engine {md_name} not supported yet.")
         

@@ -7,7 +7,7 @@ sys.path.append(os.path.join(os.path.dirname(__file__), 'modules'))
 
 from activelearning import ActiveLearning
 
-AUTH_FILE = os.environ.get('AUTH_FILE', None)
+AUTH_FILE = None#os.environ.get('AUTH_FILE', None)
 
 settings = {}
 settings['cp2k_EPS_SCF'] = 1.0E-6
@@ -32,12 +32,13 @@ settings["md_fail_frame_check"] = {
                 },
         }
 
-al_module = ActiveLearning(system_name='Pd-cage-endoC',
-                           run_name='Pdcage-endoC_run1',
-                           max_iterations=30,
+al_module = ActiveLearning(system_name='Pd-cage-endoN',
+                           run_name='Pdcage-endoN_run2',
+                           max_iterations=3,
                            verbose=True,
                            force_fresh=False,
                            modules=['cp2k', 'nequip', 'fixed', 'lammps'],
+                           base_mlff='/mnt/projects/sne/Gohar/5.PROJECT_ML_Potentials_for_MOFs/mlff_framework/saved_runs/Pdcage-endoN/Pdcage-endoN_run2/iter20/mlff',
                            push_notification_credentials_file=AUTH_FILE,
                            settings=settings)
 al_module.execute()

@@ -20,6 +20,7 @@ class SingleMD:
                  push_notification_credentials_file: str = None,
                  additional_files: List[str] = [],
                  external_files: Dict = {},
+                 initial_structure_file: str = None,
                  input_filename: str = "lammps.in",
                  settings = {}):
         assert not None in [system_name, run_name, input_root, verbose]
@@ -28,6 +29,10 @@ class SingleMD:
         system_input_dir = os.path.join(input_root, system_name)
         assert os.path.exists(system_input_dir), f"Input for the system {system_name} not found."
         assert isinstance(settings, dict), "Settings must be a dictionary."
+        
+        if initial_structure_file is not None:
+            assert initial_structure_file.startswith('/'), "Initial structure file must be an absolute path."
+            assert os.path.exists(initial_structure_file), f"Initial structure file {initial_structure_file} not found."
         
         ###################################################
         # Check if all necessary input files are present
@@ -78,6 +83,7 @@ class SingleMD:
         self.verbose = verbose
         self.additional_files = additional_files
         self.external_files = external_files
+        self.initial_structure_file = initial_structure_file
         self.meta = settings
         self.md = None
         self.file_dir = os.path.dirname(os.path.abspath(__file__))
@@ -86,7 +92,10 @@ class SingleMD:
         ###################################################
         # Collect meta data about the structure
         ###################################################
-        structure = pdb_to_ase(os.path.join(system_input_dir, "relaxed_structure.pdb"))
+        if initial_structure_file is not None:
+            structure = xyz_to_ase(initial_structure_file)
+        else:
+            structure = pdb_to_ase(os.path.join(system_input_dir, "relaxed_structure.pdb"))
         if len(structure) != 1:
             raise ValueError(f"Single MD: More than one structure found in relaxed_structure.pdb")
         structure = structure[0]
@@ -136,28 +145,36 @@ class SingleMD:
             "message": message,
         }), { "Content-type": "application/x-www-form-urlencoded" })
         conn.getresponse()
+        
+    
 
     def execute(self):
-        self.set_mdengine(self.module)
+        if self.md is None:
+            self.set_mdengine()
+        
         self.md.run(dry_run=False)
         print(f"Single MD {self.run_name}: MD engine started.")
         # self.wait_for_runs([self.md])
         self.send_push_notification(f"Single MD {self.run_name}: MD engine finished.")
     
-    def set_mdengine(self, md_name):
+    def set_mdengine(self):
         self.md = None
-        if md_name == "lammps":
+        if self.module == "lammps":
             from mdengines.lammps import lammps_driver
             
             md_dir = os.path.abspath(os.path.join(self.run_dir, "md_single"))
             input_file = os.path.abspath(os.path.join(self.system_input_dir, self.input_filename))
+            
             initial_structure = os.path.abspath(os.path.join(self.system_input_dir, "relaxed_structure.pdb"))
             md = lammps_driver(input_file = input_file, 
                                     run_name=self.run_name + f"_single",
                                     run_dir=md_dir,
                                     verbose=self.verbose,
                                     meta=self.meta)
-            md.add_coordinates_file(source=initial_structure, dest="data.lammps")
+            if self.initial_structure_file is not None:
+                md.add_coordinates_file(source=self.initial_structure_file, dest="data.lammps")
+            else:
+                md.add_coordinates_file(source=initial_structure, dest="data.lammps")
             md.add_coordinates_file(source=initial_structure, dest="reference_structure.pdb")
             for fn, path in self.external_files.items():
                 if not os.path.exists(path):
@@ -168,25 +185,12 @@ class SingleMD:
                 if not os.path.exists(path):
                     raise ValueError(f"Single MD {self.run_name}: Additional file {fn} at {path} not found.")
                 md.add_binary_file(source=path, dest=fn)
-            md.slurm_settings['ntasks'] = "1"
-            md.slurm_settings['time'] = "8-00:00:00"
-            md.slurm_settings['cpus-per-task'] = "8"
-            md.slurm_modules = ['openmpi/4.1.6']
-            md.slurm_modules.append('python/3.12')
-            md.slurm_modules.append('cuda/12.2')
-            md.runtime_env = {"OMP_NUM_THREADS": "8"}
-            prev_commands = md.slurm_commands
-            md.slurm_commands = []
-            md.slurm_commands.append('source /mnt/projects/sne/Gohar/software_deck/pyenv-ffmd/bin/activate')
-            md.slurm_commands.append('module load /mnt/projects/sne/Gohar/software_deck/lammps/lib/modulefile')
-            for command in prev_commands:
-                md.slurm_commands.append(command)
             script_path = os.path.abspath(os.path.join(self.file_dir, "../short_scripts/trajconv.py"))
             md.slurm_commands.append(f"python {script_path} -i lammps.traj -o traj.pdb --meta specorder=\"{' '.join(self.meta['specorder'])}\"")
             md.meta
             self.md = md
         else:
-            raise ValueError(f"Single MD {self.run_name}: MD engine {md_name} not supported yet.")
+            raise ValueError(f"Single MD {self.run_name}: MD engine {self.module} not supported yet.")
         
     @staticmethod
     def wait_for_runs(runs):

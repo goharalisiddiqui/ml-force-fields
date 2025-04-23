@@ -14,6 +14,7 @@ class slurm_driver:
         self.slurm_config['error'] = 'slurm.err'
         self.slurm_config['nodes'] = 1
         self.slurm_config['ntasks'] = 1
+        self.slurm_config['cpus-per-task'] = 8
         self.slurm_config['time'] = time
         self.slurm_config['partition'] = partition
         self.slurm_config['mem'] = mem
@@ -23,6 +24,7 @@ class slurm_driver:
         self.modules = []
         self.commands = []
         self.env_vars = {}
+        
     
     def add_preamble(self, line):
         self.preamble.append(line)
@@ -65,6 +67,8 @@ class slurm_driver:
                 f.write(f"module load {module}\n")
             f.write('\n')
             
+            if "OMP_NUM_THREADS" not in self.env_vars:
+                self.env_vars["OMP_NUM_THREADS"] = self.slurm_config["cpus-per-task"]
             for key, value in self.env_vars.items():
                 f.write(f"export {key}={value}\n")
             f.write('\n')

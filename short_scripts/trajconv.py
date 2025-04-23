@@ -21,6 +21,7 @@ def parse_args():
                              "it with double quotes: "
                              'foo="this is a sentence". Note that '
                              "values are always treated as strings.")
+    parser.add_argument('--step', type=int, default=1, help='Steps to skip')
     return parser.parse_args()
 
 args = parse_args()
@@ -34,21 +35,22 @@ assert os.path.exists(input_file), f"File {input_file} not found."
 if '/' in output_file and not os.path.exists(os.path.dirname(output_file)):
     os.makedirs(os.path.dirname(output_file))
 
+print(f"Converting {input_file} to {output_file} with step {args.step}")
 if input_file.endswith(".traj"):
     if "specorder" not in meta:
         print("Warning: specorder not found in metadata. Writing LAMMPS data file without spec_order. This almost definitely lead to discrepancies in the atom identities.")
-    atoms = lammpsdump_to_ase(input_file)
+    atoms = lammpsdump_to_ase(input_file, step=args.step)
 elif input_file.endswith(".lammps"):
     info = {}
     if 'read_units' in meta.keys():
         info['units'] = meta['read_units']
     if 'read_atom_style' in meta.keys():
         info['atom_style'] = meta['read_atom_style']
-    atoms = lammpsdata_to_ase(input_file, extra_info=info)
+    atoms = lammpsdata_to_ase(input_file, extra_info=info, step=args.step)
 elif input_file.endswith(".pdb"):
-    atoms = pdb_to_ase(input_file)
+    atoms = pdb_to_ase(input_file, step=args.step)
 elif input_file.endswith(".xyz"):
-    atoms = xyz_to_ase(input_file)
+    atoms = xyz_to_ase(input_file, step=args.step)
 else:
     raise ValueError(f"Unsupported file format for input file {input_file}")
 
@@ -67,8 +69,12 @@ if 'specorder' in meta:
         atom.set_atomic_numbers(atns)
         atom.set_chemical_symbols(symbols)
 
-
 print(f"Read {len(atoms)} frames from {input_file}")
+
+# if args.step > 1:
+#     atoms = atoms[::args.step]
+#     print(f"Skipped every {args.step} frames. Now {len(atoms)} frames left.")
+
 
 if output_file.endswith(".traj"):
     data = ase_to_lammpsdata(atoms, extra_info=meta)

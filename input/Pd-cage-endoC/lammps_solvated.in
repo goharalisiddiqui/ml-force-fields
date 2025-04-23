@@ -1,28 +1,38 @@
 units metal
 atom_style full
 newton off
+boundary p p p
 
 read_data data.lammps nocoeff &
-    extra/atom/types 2 extra/bond/types 1 extra/angle/types 1 &
+    extra/atom/types 3 extra/bond/types 1 extra/angle/types 1 &
     extra/bond/per/atom 2 extra/angle/per/atom 1 extra/special/per/atom 2
 
 pair_style hybrid nequip lj/cut/coul/cut 8.0
 pair_coeff *4 *4 nequip ./mlff.pth H C Pd N
 
 # L-J coefficient for water
-pair_coeff 5 5 lj/cut/coul/cut 0.1521 3.1507
-pair_coeff 6 6 lj/cut/coul/cut 0.0    1.0
-pair_coeff 5 6 lj/cut/coul/cut 0.0    1.0
+pair_coeff 5 5 lj/cut/coul/cut 0.006595682 3.1507
+pair_coeff 6 6 lj/cut/coul/cut 0.001994749 0.4
 
 # L-J coefficient between water and Pd-cage
-pair_coeff 5 1 lj/cut/coul/cut 0.0    1.0
-pair_coeff 5 2 lj/cut/coul/cut 0.0    1.0
-pair_coeff 5 3 lj/cut/coul/cut 0.0    1.0
-pair_coeff 5 4 lj/cut/coul/cut 0.0    1.0
-pair_coeff 6 1 lj/cut/coul/cut 0.0    1.0
-pair_coeff 6 2 lj/cut/coul/cut 0.0    1.0
-pair_coeff 6 3 lj/cut/coul/cut 0.0    1.0
-pair_coeff 6 4 lj/cut/coul/cut 0.0    1.0
+pair_coeff 5 1 lj/cut/coul/cut 0.001998 2.875125
+pair_coeff 5 2 lj/cut/coul/cut 0.007478 3.275140
+pair_coeff 5 3 lj/cut/coul/cut 0.002740 2.193305
+pair_coeff 5 4 lj/cut/coul/cut 0.006728 3.200305
+pair_coeff 6 1 lj/cut/coul/cut 0.000628 2.599640
+pair_coeff 6 2 lj/cut/coul/cut 0.002348 2.999655
+pair_coeff 6 3 lj/cut/coul/cut 0.000861 1.917820
+pair_coeff 6 4 lj/cut/coul/cut 0.002113 2.924820
+
+# L-J coefficient for Cl
+pair_coeff 7 7 lj/cut/coul/cut 0.004184 4.40104
+
+# L-J coefficient between Pd-cage and Cl
+pair_coeff 1 7 lj/cut/coul/cut 0.001620 3.500340
+pair_coeff 2 7 lj/cut/coul/cut 0.006063 3.900355
+pair_coeff 3 7 lj/cut/coul/cut 0.002222 2.818520
+pair_coeff 4 7 lj/cut/coul/cut 0.005455 3.825520
+
 
 mass 1  1.00784
 mass 2  12.011
@@ -30,7 +40,11 @@ mass 3  106.42
 mass 4  14.0067
 mass 5  15.9994
 mass 6  1.008
-group all type 1 2 3 4 5 6
+mass 7  35.453
+group all type 1 2 3 4 5 6 7
+group water type 5 6
+group Cl type 7
+group cage type 1 2 3 4
 
 bond_style zero
 bond_coeff 1 0.9574
@@ -39,32 +53,38 @@ angle_style zero
 angle_coeff 1 104.52
 
 molecule water tip3p.mol
-create_atoms 0 random 1000 34564 NULL mol water 25367 overlap 1.33
-#create_atoms 0 box mol water 25367 overlap 1.33
+create_atoms 0 random 500 34564 NULL mol water 25367 overlap 1.33
 
-write_dump all xyz system.xyz modify sort id element C H N Pd O H
+create_atoms 7 random 4 4242 NULL overlap 2.0
+set type 7 charge -1.000004
 
-#fix rigid all shake 0.001 10 10000 b 1 a 1
-#minimize 0.0 0.0 1000 10000
+write_dump all xyz system_init.xyz modify sort id element H C Pd N O H Cl
+write_dump cage xyz cage_init.xyz modify sort id element H C Pd N O H Cl
 
-#reset_timestep 0
-#timestep 0.0005 #0.5fs timestep
+fix rigid all shake 0.001 10 10000 b 1 a 1
+minimize 0.0 0.0 1000 10000
 
-#fix 2 all langevin 300 300 0.1 42
-#fix 3 all nve
-#fix 4 all recenter INIT INIT INIT
+write_dump all xyz system_minimized.xyz modify sort id element H C Pd N O H Cl
+write_dump cage xyz cage_minimized.xyz modify sort id element H C Pd N O H Cl
 
-#thermo_style custom step cpu pe ke etotal temp density press vol
-#thermo 10
+reset_timestep 0
+timestep 0.0005 #0.5fs timestep
 
-#dump myDump all atom 10 lammps.traj # Timestep should match that of the plumed file
+fix 2 all langevin 300 300 0.1 42
+fix 3 all nve
 
-#velocity all create 300 42
+thermo_style custom step cpu pe ke etotal temp density press vol
+thermo 2000
 
-#neighbor 1.0 bin
-#neigh_modify delay 5 every 1
+dump sysDump all atom 2000 system.traj # Timestep should match that of the plumed file
+dump cageDump cage atom 2000 cage.traj # Timestep should match that of the plumed file
 
-#run 2000 # 2000 steps are 1 ps
+velocity all create 300 42
+
+neighbor 1.0 bin
+neigh_modify delay 5 every 1
+
+run 60000000 # 2000 steps are 1 ps
 #write_dump all custom output.dump id type x y z fx fy fz
 
 
@@ -73,6 +93,7 @@ write_dump all xyz system.xyz modify sort id element C H N Pd O H
 
 
 
+# fix 4 all recenter INIT INIT INIT
 # region box block -5 5 -5 5 -5 5
 # create_box 2 box bond/types 1 angle/types 1 &
 #             extra/bond/per/atom 2 extra/angle/per/atom 1 extra/special/per/atom 2

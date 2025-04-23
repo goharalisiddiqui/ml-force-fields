@@ -13,17 +13,30 @@ class lammps_driver(base_driver):
                  meta: dict = {}):
         super().__init__(input_file, run_name, run_dir, verbose, meta)
         
-        self.slurm_settings = {"partition": "zencloud", 
+        self.slurm_settings = {"partition": "gpucloud", 
                                "time": "3:00:00", 
-                               "mem": "20G"}
+                               "mem": "20G",
+                               "ntasks": "1",
+                               "cpus-per-task": "8",
+                               "gres": "shard:4"}
+        
+        
+        # self.slurm_settings = {"partition": "zencloud", 
+        #                        "time": "3:00:00", 
+        #                        "mem": "20G",
+        #                        "ntasks": "1",
+        #                        "cpus-per-task": "8"}
         
         self.slurm_preamble = []
         self.slurm_preamble.append('deactivate || true')
         self.slurm_preamble.append('conda deactivate || true')
         self.slurm_preamble.append('module purge')
-        self.slurm_preamble.append('module load spack_x86_64_v3')
-        self.slurm_modules = ['lammps/20240207-plumed']
-        self.slurm_commands = [f"srun -n $SLURM_NTASKS lmp -i {self.input_filename}"]
+        
+        
+        # self.slurm_preamble.append('export LD_LIBRARY_PATH=/mnt/projects/sne/Gohar/software_deck/stubs_cuda:$LD_LIBRARY_PATH')
+        self.slurm_commands = []
+        self.slurm_modules = []
+        
         self.enhanced_sampler = None
         
     # FIXME: This function is a temporary fix. This should be done in a proper way
@@ -150,6 +163,26 @@ class lammps_driver(base_driver):
             if self.enhanced_sampler.requires_training():
                 self.add_binary_file(source=self.enhanced_sampler.get_encoder_path(), 
                                    dest="encoder.pt")
+        
+        extra_commands = self.slurm_commands
+        extra_modules = self.slurm_modules
+        self.slurm_modules = []
+        self.slurm_commands = []
+        self.slurm_modules.append('spack_x86_64_v3')
+        if self.slurm_settings["partition"] in ["gpucloud", "wom"]:
+            if self.slurm_settings["partition"] == "gpucloud":
+                self.slurm_modules.append('/mnt/projects/sne/Gohar/software_deck/lammps/lib/modulefile')
+            elif self.slurm_settings["partition"] == "wom":
+                self.slurm_modules.append('/mnt/projects/sne/Gohar/software_deck/lammps-wom/lib/modulefile')
+            self.slurm_commands.append("source /mnt/projects/sne/Gohar/software_deck/pyenv-ffmd/bin/activate")
+        else:
+            self.slurm_modules.append('lammps/20240207-plumed')
+        self.slurm_commands.append(f"cd {self.run_dir}")
+        self.slurm_commands.append(f"srun -n $SLURM_NTASKS lmp -i {self.input_filename}")
+        
+        self.slurm_commands.extend(extra_commands)
+        self.slurm_modules.extend(extra_modules)
+        
         super().run(dry_run=dry_run)
         
         

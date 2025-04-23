@@ -1,4 +1,5 @@
 import warnings
+import shutil
 import yaml
 from driverutils.slurm import slurm_driver
 from io_coordinates import *
@@ -28,16 +29,19 @@ class nequip_driver(base_driver):
             self.config['specorder'] = spec_dict
         
         self.train_data = []
-        self.slurm_settings = {"partition": "wom", 
+        self.eval_data = []
+        self.slurm_settings = {"partition": "gpucloud", 
                                "time": "12:00:00", 
                                "mem": "24G",
-                               "gres": "gpu:1",}
+                               "gres": "shard:4",}
         file_dir = os.path.dirname(os.path.realpath(__file__))
         venv_activate = os.path.join(file_dir, "../../.venv/bin/activate")
         venv_activate = os.path.abspath(venv_activate)
-        self.slurm_commands.append("source {}".format(venv_activate))
+        self.slurm_preamble.append("source {}".format(venv_activate))
         self.slurm_commands.append("srun nequip-train --warn-unused run_config.yaml || exit 1")
         self.slurm_commands.append(f"nequip-deploy build --train-dir ./{run_name} {SERIALIZED_MODEL_FILENAME} || exit 1")
+        
+        self.evaluation_dir = None
         
     def additional_load_from_module(self, module):
         self.train_data = module.train_data
@@ -58,6 +62,12 @@ class nequip_driver(base_driver):
         
         self.train_data.append(frame_file)
     
+    def add_eval_data(self, frame_file):
+        assert exists(frame_file), f"frame_file {frame_file} does not exist. Please provide a valid path (use absolute path)."
+        assert frame_file.endswith(".xyz"), f"frame_file {frame_file} must be in .xyz format"
+        
+        self.eval_data.append(frame_file)
+    
     def write_files(self):
         super().write_files()
         with open(f"{self.run_dir}/run_config.yaml", 'w') as f:
@@ -70,6 +80,22 @@ class nequip_driver(base_driver):
                     read_data = framef.read()
                     dataf.write(read_data)
         self.log_line(f"Wrote training data to {self.run_dir}/train_data.xyz")
+    
+    def write_evaluation_files(self):
+        with open(f"{self.run_dir}/{self.input_filename}", 'w') as f:
+            f.writelines(self.input_script)
+        self.log_line(f"Wrote run config to {self.run_dir}/eval_config.yaml")
+        
+        with open(f"{self.run_dir}/eval_data.xyz", 'w') as dataf:
+            for frame_file in self.eval_data:
+                with open(frame_file, 'r') as framef:
+                    read_data = framef.read()
+                    dataf.write(read_data)
+        self.log_line(f"Wrote evaluation data to {self.run_dir}/eval_data.xyz")
+        
+        shutil.copytree(self.evaluation_dir, 
+                        os.path.join(self.run_dir, "train_dir"))
+    
     
     def train(self, dry_run=False):
         self.run(dry_run)
@@ -85,6 +111,43 @@ class nequip_driver(base_driver):
         if not exists(train_data):
             raise ValueError(f"NEQUIP {self.run_name}: Training data {train_data} does not exist.")
         return train_data
+    
+    def set_evaluation_dir(self, eval_dir):
+        self.evaluation_dir = eval_dir
+    
+    def evaluate(self, dry_run=False):
+        if self.evaluation_dir is None:
+            raise ValueError(f"NEQUIP {self.run_name}: Evaluation directory not set.")
+        # dry_run = True
+        if len(self.slurm_commands) == 0:
+            raise ValueError(self.get_log_lines(f"No commands added to run."))
+        self.create_run_dir()
+        self.write_evaluation_files()
+
+        self.slurm_job = slurm_driver(self.run_name, 
+                                      self.run_dir,
+                                      partition=self.slurm_settings['partition'],
+                                      time=self.slurm_settings['time'],
+                                    mem=self.slurm_settings['mem'])
+        remaining_keys = [key for key in self.slurm_settings.keys() if key not in ["partition", "time", "mem"]]
+        for key in remaining_keys:
+            self.slurm_job.add_config(key, self.slurm_settings[key])
+            
+        for module in self.slurm_modules:
+            self.slurm_job.add_module(module)
+            
+        for line in self.slurm_preamble:
+            self.slurm_job.add_preamble(line)
+
+        for key, value in self.runtime_env.items():
+            self.slurm_job.add_env_var(key, value)
+        
+        self.slurm_job.add_command("nequip-evaluate --train-dir ./train_dir --dataset-config eval_config.yaml --metrics-config None --output eval_output.xyz")
+        self.slurm_job.write_slurm()
+        if dry_run:
+            return
+        self.slurm_job.submit_slurm()
+        self.log_line(f"Submitted job with job id {self.slurm_job.job_id}")
 
         
         

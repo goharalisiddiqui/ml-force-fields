@@ -1,0 +1,171 @@
+## Config file for MACE model
+
+  # --config CONFIG       config file to aggregate options (default: None)
+  # --train_file TRAIN_FILE
+  #                       Training set h5 file (default: None)
+  # --valid_file VALID_FILE
+  #                       Training set xyz file (default: None)
+  # --num_process NUM_PROCESS
+  #                       The user defined number of processes to use, as well as the number of files created. (default: 5)
+  # --valid_fraction VALID_FRACTION
+  #                       Fraction of training set used for validation (default: 0.1)
+  # --test_file TEST_FILE
+  #                       Test set xyz file (default: None)
+  # --work_dir WORK_DIR   set directory for all files and folders (default: .)
+  # --h5_prefix H5_PREFIX
+  #                       Prefix for h5 files when saving (default: )
+  # --r_max R_MAX         distance cutoff (in Ang) (default: 5.0)
+  # --config_type_weights CONFIG_TYPE_WEIGHTS
+  #                       String of dictionary containing the weights for each config type (default: {"Default":1.0})
+  # --energy_key ENERGY_KEY
+  #                       Key of reference energies in training xyz (default: REF_energy)
+  # --forces_key FORCES_KEY
+  #                       Key of reference forces in training xyz (default: REF_forces)
+  # --virials_key VIRIALS_KEY
+  #                       Key of reference virials in training xyz (default: REF_virials)
+  # --stress_key STRESS_KEY
+  #                       Key of reference stress in training xyz (default: REF_stress)
+  # --dipole_key DIPOLE_KEY
+  #                       Key of reference dipoles in training xyz (default: REF_dipole)
+  # --charges_key CHARGES_KEY
+  #                       Key of atomic charges in training xyz (default: REF_charges)
+  # --atomic_numbers ATOMIC_NUMBERS
+  #                       List of atomic numbers (default: None)
+  # --compute_statistics  Compute statistics for the dataset (default: False)
+  # --batch_size BATCH_SIZE
+  #                       batch size to compute average number of neighbours (default: 16)
+  # --scaling {std_scaling,rms_forces_scaling,no_scaling}
+  #                       type of scaling to the output (default: rms_forces_scaling)
+  # --E0s E0S             Dictionary of isolated atom energies (default: None)
+  # --shuffle SHUFFLE     Shuffle the training dataset (default: True)
+  # --seed SEED           Random seed for splitting training and validation sets (default: 123)
+
+# usage: mace_run_train [-h] [--config CONFIG] --name NAME [--seed SEED]
+#                       [--work_dir WORK_DIR] [--log_dir LOG_DIR]
+#                       [--model_dir MODEL_DIR]
+#                       [--checkpoints_dir CHECKPOINTS_DIR]
+#                       [--results_dir RESULTS_DIR]
+#                       [--downloads_dir DOWNLOADS_DIR]
+#                       [--device {cpu,cuda,mps,xpu}]
+#                       [--default_dtype {float32,float64}] [--distributed]
+#                       [--log_level LOG_LEVEL]
+#                       [--error_table {PerAtomRMSE,TotalRMSE,PerAtomRMSEstressvirials,PerAtomMAEstressvirials,PerAtomMAE,TotalMAE,DipoleRMSE,DipoleMAE,EnergyDipoleRMSE}]
+#                       [--model {BOTNet,MACE,ScaleShiftMACE,ScaleShiftBOTNet,AtomicDipolesMACE,EnergyDipolesMACE}]
+#                       [--r_max R_MAX]
+#                       [--radial_type {bessel,gaussian,chebyshev}]
+#                       [--num_radial_basis NUM_RADIAL_BASIS]
+#                       [--num_cutoff_basis NUM_CUTOFF_BASIS] [--pair_repulsion]
+#                       [--distance_transform {None,Agnesi,Soft}]
+#                       [--interaction {RealAgnosticResidualInteractionBlock,RealAgnosticAttResidualInteractionBlock,RealAgnosticInteractionBlock,RealAgnosticDensityInteractionBlock,RealAgnosticDensityResidualInteractionBlock}]
+#                       [--interaction_first {RealAgnosticResidualInteractionBlock,RealAgnosticInteractionBlock,RealAgnosticDensityInteractionBlock,RealAgnosticDensityResidualInteractionBlock}]
+#                       [--max_ell MAX_ELL] [--correlation CORRELATION]
+#                       [--num_interactions NUM_INTERACTIONS]
+#                       [--MLP_irreps MLP_IRREPS] [--radial_MLP RADIAL_MLP]
+#                       [--hidden_irreps HIDDEN_IRREPS]
+#                       [--num_channels NUM_CHANNELS] [--max_L MAX_L]
+#                       [--gate {silu,tanh,abs,None}]
+#                       [--scaling {std_scaling,rms_forces_scaling,no_scaling}]
+#                       [--avg_num_neighbors AVG_NUM_NEIGHBORS]
+#                       [--compute_avg_num_neighbors COMPUTE_AVG_NUM_NEIGHBORS]
+#                       [--compute_stress COMPUTE_STRESS]
+#                       [--compute_forces COMPUTE_FORCES]
+#                       [--train_file TRAIN_FILE] [--valid_file VALID_FILE]
+#                       [--valid_fraction VALID_FRACTION]
+#                       [--test_file TEST_FILE] [--test_dir TEST_DIR]
+#                       [--multi_processed_test MULTI_PROCESSED_TEST]
+#                       [--num_workers NUM_WORKERS] [--pin_memory PIN_MEMORY]
+#                       [--atomic_numbers ATOMIC_NUMBERS] [--mean MEAN]
+#                       [--std STD] [--statistics_file STATISTICS_FILE]
+#                       [--E0s E0S]
+#                       [--foundation_filter_elements FOUNDATION_FILTER_ELEMENTS]
+#                       [--heads HEADS]
+#                       [--multiheads_finetuning MULTIHEADS_FINETUNING]
+#                       [--foundation_head FOUNDATION_HEAD]
+#                       [--weight_pt_head WEIGHT_PT_HEAD]
+#                       [--num_samples_pt NUM_SAMPLES_PT]
+#                       [--force_mh_ft_lr FORCE_MH_FT_LR]
+#                       [--subselect_pt {fps,random}]
+#                       [--pt_train_file PT_TRAIN_FILE]
+#                       [--pt_valid_file PT_VALID_FILE]
+#                       [--foundation_model_elements FOUNDATION_MODEL_ELEMENTS]
+#                       [--keep_isolated_atoms KEEP_ISOLATED_ATOMS]
+#                       [--energy_key ENERGY_KEY] [--forces_key FORCES_KEY]
+#                       [--virials_key VIRIALS_KEY] [--stress_key STRESS_KEY]
+#                       [--dipole_key DIPOLE_KEY] [--charges_key CHARGES_KEY]
+#                       [--loss {ef,weighted,forces_only,virials,stress,dipole,huber,universal,energy_forces_dipole}]
+#                       [--forces_weight FORCES_WEIGHT]
+#                       [--swa_forces_weight SWA_FORCES_WEIGHT]
+#                       [--energy_weight ENERGY_WEIGHT]
+#                       [--swa_energy_weight SWA_ENERGY_WEIGHT]
+#                       [--virials_weight VIRIALS_WEIGHT]
+#                       [--swa_virials_weight SWA_VIRIALS_WEIGHT]
+#                       [--stress_weight STRESS_WEIGHT]
+#                       [--swa_stress_weight SWA_STRESS_WEIGHT]
+#                       [--dipole_weight DIPOLE_WEIGHT]
+#                       [--swa_dipole_weight SWA_DIPOLE_WEIGHT]
+#                       [--config_type_weights CONFIG_TYPE_WEIGHTS]
+#                       [--huber_delta HUBER_DELTA]
+#                       [--optimizer {adam,adamw,schedulefree}] [--beta BETA]
+#                       [--batch_size BATCH_SIZE]
+#                       [--valid_batch_size VALID_BATCH_SIZE] [--lr LR]
+#                       [--swa_lr SWA_LR] [--weight_decay WEIGHT_DECAY]
+#                       [--amsgrad] [--scheduler SCHEDULER]
+#                       [--lr_factor LR_FACTOR]
+#                       [--scheduler_patience SCHEDULER_PATIENCE]
+#                       [--lr_scheduler_gamma LR_SCHEDULER_GAMMA] [--swa]
+#                       [--start_swa START_SWA] [--ema] [--ema_decay EMA_DECAY]
+#                       [--max_num_epochs MAX_NUM_EPOCHS] [--patience PATIENCE]
+#                       [--foundation_model FOUNDATION_MODEL]
+#                       [--foundation_model_readout]
+#                       [--eval_interval EVAL_INTERVAL] [--keep_checkpoints]
+#                       [--save_all_checkpoints] [--restart_latest] [--save_cpu]
+#                       [--clip_grad CLIP_GRAD] [--enable_cueq ENABLE_CUEQ]
+#                       [--wandb] [--wandb_dir WANDB_DIR]
+#                       [--wandb_project WANDB_PROJECT]
+#                       [--wandb_entity WANDB_ENTITY] [--wandb_name WANDB_NAME]
+#                       [--wandb_log_hypers WANDB_LOG_HYPERS]
+
+# Run settings
+name: Pd-cage-endoC
+work_dir: .
+device: cpu
+max_num_epochs: 1500
+stage_two: true
+start_stage_two: 1200
+seed: 2024
+restart_latest: true
+log_level: INFO
+
+# Data settings
+config_type_weights:
+  Default: 1.0
+train_file: train_data.xyz
+valid_fraction: 0.05
+energy_key: total_energy
+forces_key: forces
+atomic_numbers: "[1, 6, 46, 7]"
+
+
+# Model settings
+model: MACE
+foundation_model: small
+E0s: "average"
+
+# Training settings
+batch_size: 10
+r_max: 5.0
+ema: true
+ema_decay: 0.99
+amsgrad: true
+error_table: 'PerAtomMAE'
+forces_weight: 0.99
+energy_weight: 0.01
+multiheads_finetuning: false
+
+# Logging
+wandb: true
+wandb_project: mlff
+wandb_name: Pd-cage-endoC
+# wandb_log_hypers: true
+
+

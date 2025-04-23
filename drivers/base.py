@@ -105,7 +105,12 @@ class base_driver:
                 data = pdb_to_ase(source)
                 
         elif source.endswith(".xyz"):
-            data = xyz_to_ase(source)
+            if use_meta:
+                if not "cell" in self.meta.keys():
+                    raise ValueError(self.get_log_lines(f"Cell information not found in metadata. Required to read PDB files."))
+                data = xyz_to_ase(source, cell=self.meta["cell"], pbc=self.meta["pbc"] if "pbc" in self.meta.keys() else None)
+            else:
+                data = xyz_to_ase(source)
         else:
             raise ValueError(self.get_log_lines(f"Unsupported file type for {source}"))
         return data
@@ -162,6 +167,9 @@ class base_driver:
         self.log_line(f"Added coordinates file {source} as {dest}")
 
     def add_aux_files(self, source, dest):
+        self.add_aux_file(source, dest) # For backward compatibility
+
+    def add_aux_file(self, source, dest):
         if not os.path.exists(source):
             raise FileNotFoundError(self.get_log_lines(f"File {source} not found."))
         assert len(dest) > 0, f"{type(self).__name__} {self.run_name}: Destination file must be non-empty."

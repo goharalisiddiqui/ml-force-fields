@@ -22,7 +22,7 @@ class SingleMLFF:
                  push_notification_credentials_file: str = None,
                  additional_files: List[str] = [],
                  external_files: Dict = {},
-                 input_filename: str = "training_template.yaml",
+                 input_filename: str = None,
                  meta = {}):
         assert not None in [system_name, run_name, input_root, verbose]
         assert input_root.startswith('/'), "input root must be an absolute path"
@@ -30,6 +30,18 @@ class SingleMLFF:
         system_input_dir = os.path.join(input_root, system_name)
         assert os.path.exists(system_input_dir), f"Input for the system {system_name} not found."
         assert isinstance(meta, dict), "Settings must be a dictionary."
+        
+        if input_filename is None:
+            if module == "nequip":
+                input_filename = "training_template_nequip.yaml"
+            elif module == "allegro":
+                input_filename = "training_template_allegro.yaml"
+            elif module == "mace":
+                input_filename = "training_template_mace.yaml"
+            elif module == "mace_mp0":
+                input_filename = "training_template_mace_mp0.yaml"
+            else:
+                raise ValueError(f"Single MLFF: MLFF engine {self.module} not supported yet.")
         
         ###################################################
         # Check if all necessary input files are present
@@ -115,17 +127,21 @@ class SingleMLFF:
         }), { "Content-type": "application/x-www-form-urlencoded" })
         conn.getresponse()
 
-    def execute(self):
+    def execute(self, slurm_settings: Dict = None):
         self.set_mlffengine(self.module)
+        if slurm_settings is not None:
+            for k in slurm_settings.keys():
+                if k in self.mlff.slurm_settings.keys():
+                    self.mlff.slurm_settings[k] = slurm_settings[k]
         self.mlff.run(dry_run=False)
         print(f"Single MLFF {self.run_name}: MLFF training started.")
     
     def set_mlffengine(self, mlff_name = 'nequip'):
         self.mlff = None
-        if mlff_name == "nequip":
+        if mlff_name == "nequip" or mlff_name == "allegro":
             from mlmodels.nequip import nequip_driver
             
-            base_config = os.path.abspath(os.path.join(self.system_input_dir, "training_template.yaml"))
+            base_config = os.path.abspath(os.path.join(self.system_input_dir, self.input_filename))
             run_dir = os.path.abspath(os.path.join(self.run_dir, "mlff"))
             mlff = nequip_driver(input_file = base_config,
                                     run_name=self.run_name,
@@ -134,9 +150,20 @@ class SingleMLFF:
                                     meta=self.meta)
             for structure in self.structures:
                 mlff.add_training_data(structure)
-            # self.mlff.config_update({"max_epochs": 3})
+                
+            self.mlff = mlff
+        elif mlff_name == "mace" or mlff_name == "mace_mp0":
+            from mlmodels.mace import mace_driver
             
-            
+            base_config = os.path.abspath(os.path.join(self.system_input_dir, self.input_filename))
+            run_dir = os.path.abspath(os.path.join(self.run_dir, "mlff"))
+            mlff = mace_driver(input_file = base_config,
+                                    run_name=self.run_name,
+                                    run_dir=run_dir,
+                                    verbose=self.verbose,
+                                    meta=self.meta)
+            for structure in self.structures:
+                mlff.add_training_data(structure)
         
             self.mlff = mlff
         else:

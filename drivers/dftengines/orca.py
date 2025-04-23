@@ -2,6 +2,7 @@ import argparse
 import os
 import numpy as np
 from io_coordinates import *
+from io_misc import orca_engrad_reader
 from pymatgen.io.cp2k.outputs import Cp2kOutput
 from base import base_driver
 
@@ -36,23 +37,30 @@ class orca_driver(base_driver):
         if self.status != "COMPLETED":
             self.log_line("Job not finished. Skipping.")
             return
-        if not os.path.exists(f"{self.run_dir}/cp2k.out"):
+        if not os.path.exists(f"{self.run_dir}/orca.out"):
             self.log_line("Output file not found. Skipping.")
             return
         
 
         
-        # output = Cp2kOutput(f"{self.run_dir}/cp2k.out")
-        # try:
-        #     output.ran_successfully()
-        # except:
-        #     self.log_line("Output file not found. Skipping.")
-        # output.parse_energies()
-        # output.parse_forces()
+        with open("{self.run_dir}/orca.out", 'r') as f:
+            output = f.readlines()
+        for line in output:
+            if "ORCA TERMINATED NORMALLY" in line:
+                break
+        else:
+            raise ValueError(self.get_log_lines("ORCA did not terminate normally. Exiting."))
+            
+            
+
+        orca_engrad = orca_engrad_reader(orca_engrad)
+        forces = orca_engrad["Forces"]
+        forces = np.array(forces)
+        forces = -1 * forces # ORCA gives energy gradient, not forces
         
-        forces = np.squeeze(output.data["forces"])
-        final_energy = output.final_energy
-        
+        final_energy = orca_engrad["Total Energy"]
+            
+
         # Unit conversion
         forces = forces * 51.422086190832  # Hartree/bohr to eV/Angstrom
         final_energy = final_energy * 27.211386245988  # Hartree to eV

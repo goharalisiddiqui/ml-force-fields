@@ -1,0 +1,157 @@
+root: ${DATA_DIR}
+run_name: ${RUN_NAME}
+seed: 119                                                                       
+dataset_seed: 419                                                              
+append: true                                                                   
+default_dtype: float64
+allow_tf32: false  
+
+model_builders:
+  - SimpleIrrepsConfig
+  - allegro.model.Allegro
+  - PerSpeciesRescale
+  - StressForceOutput
+  - RescaleEnergyEtc
+
+# cutoffs
+r_max: 5.0
+avg_num_neighbors: auto
+
+# radial basis
+BesselBasis_trainable: true
+PolynomialCutoff_p: 6   
+
+# symmetry
+l_max: 2
+parity: o3_full
+
+# Allegro layers:
+num_layers: 4
+num_features: 32
+env_embed_multiplicity: 64
+embed_initial_edge: true
+
+two_body_latent_mlp_latent_dimensions: [128, 256, 512, 1024]
+two_body_latent_mlp_nonlinearity: silu
+two_body_latent_mlp_initialization: uniform
+
+latent_mlp_latent_dimensions: [1024, 1024, 1024]
+latent_mlp_nonlinearity: silu
+latent_mlp_initialization: uniform
+latent_resnet: true
+
+env_embed_mlp_latent_dimensions: []
+env_embed_mlp_nonlinearity: null
+env_embed_mlp_initialization: uniform
+
+# - end allegro layers -
+
+# Final MLP to go from Allegro latent space to edge energies:
+edge_eng_mlp_latent_dimensions: [128]
+edge_eng_mlp_nonlinearity: null
+edge_eng_mlp_initialization: uniform
+
+#Dataset
+dataset: ase
+dataset_file_name: ${TRAIN_DATA_SET}
+ase_args:
+  format: extxyz
+include_keys:
+  - total_energy
+  - forces
+  - pbc
+key_mapping:
+  total_energy: total_energy
+  forces: forces
+  pbc: pbc
+
+#chemical symbols of Pd_Cage
+chemical_symbol_to_type:
+  H: 0
+  C: 1
+  Pd: 2 
+  N: 3
+
+
+# logging
+wandb: true                                                                       
+wandb_project: mlff                                                    
+wandb_watch: false
+
+verbose: info                                                                    
+log_batch_freq: 1                                                                 
+log_epoch_freq: 1                                                                  
+save_checkpoint_freq: -1                                                           
+save_ema_checkpoint_freq: -1                                                       
+
+# training
+n_train: 90%                                                                    
+n_val: 10%                                                                     
+learning_rate: 0.005                                                            
+batch_size: 5                                                                 
+validation_batch_size: 5                                                        
+max_epochs: 5000                                                              
+shuffle: true                                                                      
+metrics_key: validation_loss                                                     
+use_ema: true                                                                     
+ema_decay: 0.99                                                                   
+ema_use_num_updates: true                                                         
+report_init_validation: true                                                      
+
+early_stopping_lower_bounds:                                                       
+  LR: 1.0e-7
+
+early_stopping_upper_bounds:                                                      
+  wall: 1.0e+100
+
+# loss function
+loss_coeffs:                                                                        
+  forces: 
+    - 0.99                                                             
+  total_energy:
+    - 0.01
+    - PerAtomMSELoss
+
+# output metrics
+metrics_components:
+  - - forces                              
+    - mae                             
+  - - forces
+    - rmse
+  - - forces
+    - mae
+    - PerSpecies: True                    
+      report_per_component: False        
+  - - forces                                
+    - rmse                                  
+    - PerSpecies: True                     
+      report_per_component: False    
+  - - total_energy
+    - mae    
+  - - total_energy
+    - mae
+    - PerAtom: True                   
+
+# optimizer
+optimizer_name: Adam                                                             
+optimizer_amsgrad: false
+optimizer_betas:
+  - 0.9
+  - 0.999
+optimizer_eps: 1.0e-08
+optimizer_weight_decay: 0
+max_gradient_norm: null
+
+# lr scheduler
+lr_scheduler_name: ReduceLROnPlateau
+lr_scheduler_patience: 50
+lr_scheduler_factor: 0.5
+
+per_species_rescale_shifts_trainable: false
+per_species_rescale_scales_trainable: false
+per_species_rescale_shifts: dataset_per_atom_total_energy_mean
+per_species_rescale_scales: dataset_per_species_forces_rms
+global_rescale_shift: null
+global_rescale_scale: null
+global_rescale_shift_trainable: false
+global_rescale_scale_trainable: false

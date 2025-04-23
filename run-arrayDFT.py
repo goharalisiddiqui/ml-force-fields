@@ -13,12 +13,12 @@ meta = {}
 meta["specorder"] = ["H", "C", "Pd", "N"]
 meta["cp2k_EPS_SCF"] = 1.0E-6
 
-dfta_module = DftArray(system_name='Pd-cage-endoC',
-                           run_name='Pdcage-endoC_dftarray2',
+dfta_module = DftArray(system_name='Pd-cage-endoN',
+                           run_name='Pdcage-endoN_dftarray2',
                            verbose=True,
                            push_notification_credentials_file=AUTH_FILE,
                            module = 'orca',
-                           structures_file='/mnt/projects/sne/Gohar/5.PROJECT_ML_Potentials_for_MOFs/mlff_framework/saved_runs/Pdcage-endoC/Pdcage-endoC_run1/iter20/mlff/train_data.xyz',
+                           structures_file='/mnt/projects/sne/Gohar/5.PROJECT_ML_Potentials_for_MOFs/mlff_framework/saved_runs/Pdcage-endoN/Pdcage-endoN_run2/iter20/mlff/train_data.xyz',
                            meta=meta)
 dfta_module.execute(wait_for_dft=False)
 
