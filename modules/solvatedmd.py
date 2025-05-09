@@ -153,7 +153,7 @@ class SolvatedMD:
         u.atoms.types = [GROMACS_TYPE_TO_LAMMPS_TYPE[atom.type] for atom in u.atoms]
         
         transform = [
-            set_dimensions(np.array([33, 33, 33, 90, 90, 90])),
+            set_dimensions(np.array([29.4, 29.4, 29.4, 90, 90, 90])),
             center_in_box(u.atoms)
         ]
                      

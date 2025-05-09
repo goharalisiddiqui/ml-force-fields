@@ -1,0 +1,129 @@
+units metal
+atom_style full
+newton off
+boundary p p p
+
+read_data data.lammps nocoeff &
+    extra/atom/types 5 extra/bond/types 3 extra/angle/types 4 extra/dihedral/types 1 &
+    extra/bond/per/atom 4 extra/angle/per/atom 6 extra/special/per/atom 20
+
+pair_style hybrid nequip lj/cut/coul/cut 8.0
+pair_coeff *4 *4 nequip ./mlff.pth H C Pd N
+pair_modify mix arithmetic
+
+# L-J coefficient for dmso (epsilon sigma)
+pair_coeff 6 6 lj/cut/coul/cut 0.010841 3.56359
+pair_coeff 7 7 lj/cut/coul/cut 0.009106 2.95992
+pair_coeff 8 8 lj/cut/coul/cut 0.004744 3.39967
+pair_coeff 9 9 lj/cut/coul/cut 0.000681 2.47135
+
+# L-J coefficient between dmso and Pd-cage
+pair_coeff 6 1 lj/cut/coul/cut 0.002655 3.081615
+pair_coeff 6 2 lj/cut/coul/cut 0.006358 3.481630
+pair_coeff 6 3 lj/cut/coul/cut 0.003641 2.399795
+pair_coeff 6 4 lj/cut/coul/cut 0.008940 3.406795
+
+pair_coeff 7 1 lj/cut/coul/cut 0.002434 2.779780
+pair_coeff 7 2 lj/cut/coul/cut 0.005828 3.179795
+pair_coeff 7 3 lj/cut/coul/cut 0.003337 2.097960
+pair_coeff 7 4 lj/cut/coul/cut 0.008193 3.104960
+
+pair_coeff 8 1 lj/cut/coul/cut 0.001757 2.999655
+pair_coeff 8 2 lj/cut/coul/cut 0.004206 3.399670
+pair_coeff 8 3 lj/cut/coul/cut 0.002409 2.317835
+pair_coeff 8 4 lj/cut/coul/cut 0.005914 3.324835
+
+pair_coeff 9 1 lj/cut/coul/cut 0.000665 2.535495
+pair_coeff 9 2 lj/cut/coul/cut 0.001593 2.935510
+pair_coeff 9 3 lj/cut/coul/cut 0.000912 1.853675
+pair_coeff 9 4 lj/cut/coul/cut 0.002240 2.860675
+
+# L-J coefficient for Cl
+pair_coeff 5 5 lj/cut/coul/cut 0.004184 4.40104
+
+# L-J coefficient between Pd-cage and Cl
+pair_coeff 1 5 lj/cut/coul/cut 0.001620 3.500340
+pair_coeff 2 5 lj/cut/coul/cut 0.006063 3.900355
+pair_coeff 3 5 lj/cut/coul/cut 0.002222 2.818520
+pair_coeff 4 5 lj/cut/coul/cut 0.005455 3.825520
+
+mass 1  1.00784
+mass 2  12.011
+mass 3  106.42
+mass 4  14.0067
+mass 5  35.453
+mass 6  32.0600
+mass 7  15.9994
+mass 8  12.0110
+mass 9  1.0080
+
+group cage type 1 2 3 4
+group Cl type 5
+group dmso type 6 7 8 9
+group all type 1 2 3 4 5 6 7 8 9
+
+bond_style gromos
+bond_coeff 1 1.8526 1.5300
+bond_coeff 2 1.4561 1.8100
+bond_coeff 3 3.1870 1.0900
+
+angle_style cosine/squared
+angle_coeff 1 2.3216 109.5
+angle_coeff 2 8.9806 107.0
+angle_coeff 3 2.4615 97.0 
+angle_coeff 4 2.7565 110.0
+
+dihedral_style fourier
+dihedral_coeff 1 1 0.01 6 180.00
+
+molecule dmso dmso.mol offset 5 0 0 0 0
+create_atoms 0 random 216 34564 NULL mol dmso 25367 overlap 1.33
+
+create_atoms 5 random 4 4242 NULL overlap 2.0
+set type 5 charge -1.000004
+
+write_dump all xyz system_init.xyz modify sort id element H C Pd N Cl S O C H
+write_dump cage xyz cage_init.xyz modify sort id element H C Pd N Cl S O C H
+
+minimize 0.0 0.0 1000 10000
+
+write_dump all xyz system_minimized.xyz modify sort id element H C Pd N Cl S O C H
+write_dump cage xyz cage_minimized.xyz modify sort id element H C Pd N Cl S O C H
+
+reset_timestep 0
+timestep 0.0005 #0.5fs timestep
+
+#fix 2 all langevin 300 300 0.1 42
+#fix 3 all nve
+#velocity all create 300 42
+
+fix 000 all npt temp 1.0 300.0 100 iso 1.0 1.0 500  #box/relax aniso 1.0 
+run 10000
+unfix 000
+fix 000 all npt temp 300.0 300.0 100 iso 1.0 1.0 500  #box/relax aniso 1.0 
+
+thermo_style custom step cpu pe ke etotal temp density press vol
+thermo 2000
+
+dump sysDump all atom 2000 system.traj # Timestep should match that of the plumed file
+dump cageDump cage atom 2000 cage.traj # Timestep should match that of the plumed file
+
+neighbor 1.0 bin
+neigh_modify delay 5 every 1
+
+run 60000000 # 2000 steps are 1 ps
+#write_dump all custom output.dump id type x y z fx fy fz
+
+
+
+
+
+
+
+# fix 4 all recenter INIT INIT INIT
+# region box block -5 5 -5 5 -5 5
+# create_box 2 box bond/types 1 angle/types 1 &
+#             extra/bond/per/atom 2 extra/angle/per/atom 1 extra/special/per/atom 2
+# write_dump all xyz system.xyz modify sort id element O H
+# velocity all create 300.0 5463576
+# fix integrate all nvt temp 300 300 100.0

@@ -171,9 +171,9 @@ class lammps_driver(base_driver):
         self.slurm_modules.append('spack_x86_64_v3')
         if self.slurm_settings["partition"] in ["gpucloud", "wom"]:
             if self.slurm_settings["partition"] == "gpucloud":
-                self.slurm_modules.append('/mnt/projects/sne/Gohar/software_deck/lammps/lib/modulefile')
+                self.slurm_modules.append('/mnt/projects/sne/Gohar/software_deck/lammps-gpucloud/lib/modulefile')
             elif self.slurm_settings["partition"] == "wom":
-                self.slurm_modules.append('/mnt/projects/sne/Gohar/software_deck/lammps-wom/lib/modulefile')
+                self.slurm_modules.append('/mnt/projects/sne/Gohar/software_deck/lammps-wom2/lib/modulefile')
             self.slurm_commands.append("source /mnt/projects/sne/Gohar/software_deck/pyenv-ffmd/bin/activate")
         else:
             self.slurm_modules.append('lammps/20240207-plumed')
