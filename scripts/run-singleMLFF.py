@@ -1,11 +1,8 @@
 import os
 import sys
-# Add the path to the my modules so all scripts can import them
-sys.path.append(os.path.join(os.path.dirname(__file__), 'drivers'))
-sys.path.append(os.path.join(os.path.dirname(__file__), 'utils'))
-sys.path.append(os.path.join(os.path.dirname(__file__), 'modules'))
 
-from singlemlff import SingleMLFF
+sys.path.append(os.getcwd())
+from snemlff.modules.singlemlff import SingleMLFF
 
 
 meta = {}
@@ -26,11 +23,13 @@ meta["specorder"] = ["H", "C", "Pd", "N"]
 # if len(structures) < 10:
 #     raise ValueError("Not enough structures found. Please provide at least 10 structures.")
 
+endo_type = "endoN"
 # single train data file
-structures = ["/mnt/projects/sne/Gohar/5.PROJECT_ML_Potentials_for_MOFs/mlff_framework/saved_runs/Pdcage-endoN/train_data/cp2k_ver1.xyz"]
+structures = [f"/mnt/projects/sne/Gohar/5.PROJECT_ML_Potentials_for_MOFs/mlff_framework-dev/saved_runs/Pd-cage/{endo_type}/datasets/cp2k_ver1.xyz"]
 
-mlff = SingleMLFF(system_name='Pd-cage-endoN',
-                           run_name='Pdcage-endoN-nequip-2',
+
+mlff = SingleMLFF(system_name=f"Pd-cage-{endo_type}",
+                           run_name=f"Pdcage-{endo_type}-nequip-train",
                            verbose=True,
                            structures = structures,
                            module = 'nequip',
@@ -38,5 +37,6 @@ mlff = SingleMLFF(system_name='Pd-cage-endoN',
 mlff.execute(slurm_settings={
     'partition': 'wom',
     'time': '48:00:00',
+    'gres': 'gpu:1',
 })
 

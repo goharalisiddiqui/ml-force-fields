@@ -1,19 +1,16 @@
 import os
 import sys
-# Add the path to the my modules so all scripts can import them
-sys.path.append(os.path.join(os.path.dirname(__file__), 'drivers'))
-sys.path.append(os.path.join(os.path.dirname(__file__), 'utils'))
-sys.path.append(os.path.join(os.path.dirname(__file__), 'modules'))
 
-from solvatedmd import SolvatedMD
+sys.path.append(os.getcwd())
+from snemlff.modules.solvatedmd import SolvatedMD
 
 AUTH_FILE = None#os.environ.get('AUTH_FILE', None)
 
 settings = {}
 solv_module = SolvatedMD(system_name='Pd-cage-endoN',
-                           run_name='Pd-cage-endoN-solvated-dmso-5',
+                           run_name='Pd-cage-endoN-solvated-dmso-3',
                            additional_files=['dmso.mol'],
-                           external_files={'mlff.pth': '/mnt/projects/sne/Gohar/5.PROJECT_ML_Potentials_for_MOFs/mlff_framework/saved_runs/Pdcage-endoN/Pdcage-endoN-nequip-cp2k-2/mlff/mlff_deployed.pth'},
+                           external_files={'mlff.nequip.zip': '/mnt/projects/sne/Gohar/5.PROJECT_ML_Potentials_for_MOFs/mlff_framework-dev/saved_runs/Pd-cage/endoN/nequip-cp2k-1/mlff/model.nequip.zip'},
                            verbose=True,
                            input_filename='lammps_solvated_dmso.in',
                            topology_file='Pdcage-endoN-VNFF-RESP/CAN.itp',

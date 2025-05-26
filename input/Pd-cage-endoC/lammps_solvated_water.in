@@ -8,7 +8,7 @@ read_data data.lammps nocoeff &
     extra/bond/per/atom 2 extra/angle/per/atom 1 extra/special/per/atom 2
 
 pair_style hybrid nequip lj/cut/coul/cut 8.0
-pair_coeff *4 *4 nequip ./mlff.pth H C Pd N
+pair_coeff *4 *4 nequip ./mlff.nequip.pt2 H C Pd N
 
 # L-J coefficient for water
 pair_coeff 5 5 lj/cut/coul/cut 0.006595682 3.1507
@@ -84,6 +84,7 @@ velocity all create 300 42
 neighbor 1.0 bin
 neigh_modify delay 5 every 1
 
+restart 20000 restart.a restart.b
 run 60000000 # 2000 steps are 1 ps
 #write_dump all custom output.dump id type x y z fx fy fz
 

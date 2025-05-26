@@ -1,15 +1,14 @@
-import warnings
+import os
 import shutil
 import yaml
-from driverutils.slurm import slurm_driver
-from io_coordinates import *
-from base import base_driver
-
-
-import os
 from os.path import exists, isdir
 
-SERIALIZED_MODEL_FILENAME = "mlff_deployed.pth"
+from snemlff.drivers.driverutils.slurm import slurm_driver
+from snemlff.drivers.base import base_driver
+from snemlff.utils.io import *
+
+
+SERIALIZED_MODEL_FILENAME = "model.nequip.zip"
 
 class nequip_driver(base_driver):
     def __init__(self, input_file, run_name, run_dir, verbose=False, meta={}):
@@ -18,15 +17,17 @@ class nequip_driver(base_driver):
         
         self.input_filename = 'base_config.yaml'
         
-        self.config = {'include_file_as_baseline_config': 'base_config.yaml'}
-        self.config['root'] = run_dir
-        self.config['run_name'] = run_name
-        self.config['dataset_file_name'] = 'train_data.xyz'
+        
+        
+        self.config = {}
+        self.config['ROOT_DIR'] = run_dir
+        self.config['RUN_NAME'] = run_name
+        self.config['DATASET'] = 'train_data.xyz'
         if 'specorder' in meta.keys():
-            spec_dict = {}
-            for ind,value in enumerate(meta['specorder']):
-                spec_dict[value] = ind
-            self.config['specorder'] = spec_dict
+            spec_list = []
+            for symbol in meta['specorder']:
+                spec_list.append(symbol)
+            self.config['chemical_symbols'] = spec_list
         
         self.train_data = []
         self.eval_data = []
@@ -34,13 +35,12 @@ class nequip_driver(base_driver):
                                "time": "12:00:00", 
                                "mem": "24G",
                                "gres": "shard:4",}
-        file_dir = os.path.dirname(os.path.realpath(__file__))
-        venv_activate = os.path.join(file_dir, "../../.venv/bin/activate")
+        self.slurm_modules = ["cuda/12.2"]
+        venv_activate = os.path.join(os.getcwd(), ".venv", "bin", "activate")
         venv_activate = os.path.abspath(venv_activate)
         self.slurm_preamble.append("source {}".format(venv_activate))
-        self.slurm_commands.append("srun nequip-train --warn-unused run_config.yaml || exit 1")
-        self.slurm_commands.append(f"nequip-deploy build --train-dir ./{run_name} {SERIALIZED_MODEL_FILENAME} || exit 1")
-        
+        self.slurm_commands.append("srun nequip-train --config-name run_config.yaml || exit 1")
+        self.slurm_commands.append(f"nequip-package --ckpt-path ./best.ckpt --output-path ./{SERIALIZED_MODEL_FILENAME} || exit 1")
         self.evaluation_dir = None
         
     def additional_load_from_module(self, module):
@@ -72,6 +72,10 @@ class nequip_driver(base_driver):
         super().write_files()
         with open(f"{self.run_dir}/run_config.yaml", 'w') as f:
             yaml.dump(self.config, f, default_flow_style=False)
+        with open(f"{self.run_dir}/run_config.yaml", 'a') as f:
+            with open(self.input_file, 'r') as basef:
+                read_data = basef.read()
+                f.write(read_data)
         self.log_line(f"Wrote run config to {self.run_dir}/run_config.yaml")
         
         with open(f"{self.run_dir}/train_data.xyz", 'w') as dataf:

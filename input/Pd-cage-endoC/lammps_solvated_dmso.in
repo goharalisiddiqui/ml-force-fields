@@ -8,7 +8,7 @@ read_data data.lammps nocoeff &
     extra/bond/per/atom 4 extra/angle/per/atom 6 extra/special/per/atom 20
 
 pair_style hybrid nequip lj/cut/coul/cut 8.0
-pair_coeff *4 *4 nequip ./mlff.pth H C Pd N
+pair_coeff *4 *4 nequip ./mlff.nequip.pt2 H C Pd N
 pair_modify mix arithmetic
 
 # L-J coefficient for dmso (epsilon sigma)
@@ -111,6 +111,7 @@ dump cageDump cage atom 2000 cage.traj # Timestep should match that of the plume
 neighbor 1.0 bin
 neigh_modify delay 5 every 1
 
+restart 20000 restart.a restart.b
 run 60000000 # 2000 steps are 1 ps
 #write_dump all custom output.dump id type x y z fx fy fz
 

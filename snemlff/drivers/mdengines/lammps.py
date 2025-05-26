@@ -1,9 +1,10 @@
 import os
 import numpy as np
-from io_coordinates import *
-from io_misc import *
-from base import base_driver
 
+from snemlff.utils.io import *
+from snemlff.utils.coordinates_io import *
+
+from snemlff.drivers.base import base_driver
 
 class lammps_driver(base_driver):
     def __init__(self, input_file: str, 
@@ -20,12 +21,6 @@ class lammps_driver(base_driver):
                                "cpus-per-task": "8",
                                "gres": "shard:4"}
         
-        
-        # self.slurm_settings = {"partition": "zencloud", 
-        #                        "time": "3:00:00", 
-        #                        "mem": "20G",
-        #                        "ntasks": "1",
-        #                        "cpus-per-task": "8"}
         
         self.slurm_preamble = []
         self.slurm_preamble.append('deactivate || true')
@@ -171,14 +166,16 @@ class lammps_driver(base_driver):
         self.slurm_modules.append('spack_x86_64_v3')
         if self.slurm_settings["partition"] in ["gpucloud", "wom"]:
             if self.slurm_settings["partition"] == "gpucloud":
-                self.slurm_modules.append('/mnt/projects/sne/Gohar/software_deck/lammps-gpucloud/lib/modulefile')
+                self.slurm_modules.append('/mnt/projects/sne/Gohar/software_deck/lammps-gpucloud2/lib/modulefile')
             elif self.slurm_settings["partition"] == "wom":
-                self.slurm_modules.append('/mnt/projects/sne/Gohar/software_deck/lammps-wom2/lib/modulefile')
-            self.slurm_commands.append("source /mnt/projects/sne/Gohar/software_deck/pyenv-ffmd/bin/activate")
+                self.slurm_modules.append('/mnt/projects/sne/Gohar/software_deck/lammps-wom3/lib/modulefile')
+            self.slurm_commands.append("source /mnt/projects/sne/Gohar/software_deck/pyenv-ffmd2/bin/activate")
         else:
             self.slurm_modules.append('lammps/20240207-plumed')
         self.slurm_commands.append(f"cd {self.run_dir}")
+        self.slurm_commands.extend(self.slurm_precommands)
         self.slurm_commands.append(f"srun -n $SLURM_NTASKS lmp -i {self.input_filename}")
+        self.slurm_commands.extend(self.slurm_postcommands)
         
         self.slurm_commands.extend(extra_commands)
         self.slurm_modules.extend(extra_modules)

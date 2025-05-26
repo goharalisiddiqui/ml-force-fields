@@ -1,16 +1,17 @@
 import os 
 import os 
 from time import sleep
-from fs import *
 from typing import List, Dict
 import sys
 import subprocess
-from io_coordinates import *
 import MDAnalysis as mda
 from MDAnalysis.transformations.boxdimensions import set_dimensions
 from MDAnalysis.transformations.translate import center_in_box
 from MDAnalysis.coordinates.LAMMPS import DATAWriter
 import ase
+
+from snemlff.utils.filesystem import *
+from snemlff.utils.coordinates_io import *
 
 GROMACS_TYPE_TO_LAMMPS_TYPE = {
     'HA': '1',
@@ -38,8 +39,8 @@ LAMMPS_TYPES = {
 class SolvatedMD:
     def __init__(self, system_name: str,
                  run_name: str, 
-                 input_root: str = os.path.dirname(os.path.dirname(__file__)) + "/input",
-                 run_root: str = os.path.dirname(os.path.dirname(__file__)) + "/runs",
+                 input_root: str = os.path.join(os.getcwd(), "input"),
+                 run_root: str = os.path.join(os.getcwd(), "runs"),
                  module: str = 'lammps',
                  verbose: bool = False,
                  push_notification_credentials_file: str = None,
@@ -172,7 +173,7 @@ class SolvatedMD:
     def set_mdengine(self, md_name):
         self.md = None
         if md_name == "lammps":
-            from mdengines.lammps import lammps_driver
+            from snemlff.drivers.mdengines.lammps import lammps_driver
             
             md_dir = os.path.abspath(os.path.join(self.run_dir, "md_solvated"))
             input_file = os.path.abspath(os.path.join(self.system_input_dir, self.input_filename))
@@ -194,8 +195,9 @@ class SolvatedMD:
                 if not os.path.exists(path):
                     raise ValueError(f"Solvated MD {self.run_name}: Additional file {fn} at {path} not found.")
                 md.add_binary_file(source=path, dest=fn)
-            md.meta
-            script_path = os.path.abspath(os.path.join(self.file_dir, "../short_scripts/trajconv.py"))
+            
+            md.slurm_precommands.append("nequip-compile --input-path mlff.nequip.zip --output-path mlff.nequip.pt2 --device cuda --mode aotinductor --target pair_nequip")
+            script_path = os.path.abspath(os.path.join(os.getcwd(), "./short_scripts/trajconv.py"))
             md.slurm_commands.append(f"python {script_path} -i system.traj -o traj_system.pdb --meta specorder=\"{' '.join(self.meta['specorder_full'])}\"")
             md.slurm_commands.append(f"python {script_path} -i cage.traj -o traj_cage.pdb --meta specorder=\"{' '.join(self.meta['specorder'])}\"")
             self.md = md

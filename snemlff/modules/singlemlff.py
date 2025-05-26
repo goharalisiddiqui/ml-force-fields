@@ -1,25 +1,19 @@
 import os 
-import os 
-from time import sleep
-import shutil
-from fs import *
-import pickle
 from typing import List, Dict
 import sys
 import subprocess
-from io_coordinates import *
-from collections import OrderedDict
-import http.client, urllib
+
+from snemlff.utils.filesystem import *
+from snemlff.utils.io import *
 
 class SingleMLFF:
     def __init__(self, system_name: str,
                  run_name: str, 
                  structures: List[str],
-                 input_root: str = os.path.dirname(os.path.dirname(__file__)) + "/input",
-                 run_root: str = os.path.dirname(os.path.dirname(__file__)) + "/runs",
+                 input_root: str = os.path.join(os.getcwd(), "input"),
+                 run_root: str = os.path.join(os.getcwd(), "runs"),
                  module: str = 'nequip',
                  verbose: bool = False,
-                 push_notification_credentials_file: str = None,
                  additional_files: List[str] = [],
                  external_files: Dict = {},
                  input_filename: str = None,
@@ -94,38 +88,6 @@ class SingleMLFF:
         self.mlff = None
         self.file_dir = os.path.dirname(os.path.abspath(__file__))
         self.structures = structures
-        
-        
-        ###################################################
-        # Setting up push notifications
-        ###################################################
-        if push_notification_credentials_file is not None and os.path.exists(push_notification_credentials_file):
-            cred = {}
-            with open(push_notification_credentials_file, "r") as f:
-                lines = f.readlines()
-                for line in lines:
-                    key, value = line.strip().split("=")
-                    cred[key] = value
-            if all([key in cred for key in ["pushover_token", "pushover_user"]]):
-                self.push_creds = cred 
-                print("Single MLFF: Push notifications enabled.") if verbose else None
-            else:
-                print("Single MLFF: Credentials file for push notifications present but unuseable.") if verbose else None
-        else:
-            print("Single MLFF: Could not get credentials for push notification.") if verbose else None  
-
-
-    def send_push_notification(self, message):
-        if not hasattr(self, "push_creds"):
-            return
-        conn = http.client.HTTPSConnection("api.pushover.net:443")
-        conn.request("POST", "/1/messages.json",
-        urllib.parse.urlencode({
-            "token": self.push_creds["pushover_token"],
-            "user": self.push_creds["pushover_user"],
-            "message": message,
-        }), { "Content-type": "application/x-www-form-urlencoded" })
-        conn.getresponse()
 
     def execute(self, slurm_settings: Dict = None):
         self.set_mlffengine(self.module)
@@ -139,7 +101,7 @@ class SingleMLFF:
     def set_mlffengine(self, mlff_name = 'nequip'):
         self.mlff = None
         if mlff_name == "nequip" or mlff_name == "allegro":
-            from mlmodels.nequip import nequip_driver
+            from snemlff.drivers.mlmodels.nequip import nequip_driver
             
             base_config = os.path.abspath(os.path.join(self.system_input_dir, self.input_filename))
             run_dir = os.path.abspath(os.path.join(self.run_dir, "mlff"))
@@ -169,8 +131,3 @@ class SingleMLFF:
         else:
             raise ValueError(f"Single MLFF {self.run_name}: MLFF engine {mlff_name} not supported yet.")
         
-    @staticmethod
-    def wait_for_runs(runs):
-        for run in runs:
-            while run.is_job_running():
-                sleep(5)

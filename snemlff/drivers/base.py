@@ -2,10 +2,12 @@ import os
 import numpy as np
 from ase.data import atomic_numbers
 from ase import Atoms
-from driverutils.slurm import slurm_driver
-from io_coordinates import *
 from typing import Callable
 from time import sleep
+
+from snemlff.drivers.driverutils.slurm import slurm_driver
+from snemlff.utils.coordinates_io import *
+from snemlff.utils.io import *
 
 class base_driver:
     def __init__(self, input_file: str, 
@@ -48,6 +50,8 @@ class base_driver:
         self.slurm_preamble = []
         self.slurm_modules = []
         self.slurm_commands = []
+        self.slurm_precommands = []
+        self.slurm_postcommands = []
     
     def load_from_module(self, module):
         if module is None:

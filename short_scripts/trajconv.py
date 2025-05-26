@@ -5,8 +5,8 @@ from ase.data import atomic_numbers
 
 
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
-from utils.io_coordinates import *
-from utils.fs import *
+from snemlff.utils.coordinates_io import *
+from snemlff.utils.filesystem import *
 
 def parse_args():
     parser = argparse.ArgumentParser(description='Convert trajectory file format')
@@ -22,6 +22,7 @@ def parse_args():
                              'foo="this is a sentence". Note that '
                              "values are always treated as strings.")
     parser.add_argument('--step', type=int, default=1, help='Steps to skip')
+    parser.add_argument('--maxsteps', type=int, default=0, help='Maximum Steps to convert')
     return parser.parse_args()
 
 args = parse_args()
@@ -39,18 +40,18 @@ print(f"Converting {input_file} to {output_file} with step {args.step}")
 if input_file.endswith(".traj"):
     if "specorder" not in meta:
         print("Warning: specorder not found in metadata. Writing LAMMPS data file without spec_order. This almost definitely lead to discrepancies in the atom identities.")
-    atoms = lammpsdump_to_ase(input_file, step=args.step)
+    atoms = lammpsdump_to_ase(input_file, step=args.step, stop=args.maxsteps)
 elif input_file.endswith(".lammps"):
     info = {}
     if 'read_units' in meta.keys():
         info['units'] = meta['read_units']
     if 'read_atom_style' in meta.keys():
         info['atom_style'] = meta['read_atom_style']
-    atoms = lammpsdata_to_ase(input_file, extra_info=info, step=args.step)
+    atoms = lammpsdata_to_ase(input_file, extra_info=info, step=args.step, stop=args.maxsteps)
 elif input_file.endswith(".pdb"):
-    atoms = pdb_to_ase(input_file, step=args.step)
+    atoms = pdb_to_ase(input_file, step=args.step, stop=args.maxsteps)
 elif input_file.endswith(".xyz"):
-    atoms = xyz_to_ase(input_file, step=args.step)
+    atoms = xyz_to_ase(input_file, step=args.step, stop=args.maxsteps)
 else:
     raise ValueError(f"Unsupported file format for input file {input_file}")
 
