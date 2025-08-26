@@ -29,7 +29,7 @@ structures = [f"/mnt/projects/sne/Gohar/5.PROJECT_ML_Potentials_for_MOFs/mlff_fr
 
 
 mlff = SingleMLFF(system_name=f"Pd-cage-{endo_type}",
-                           run_name=f"Pdcage-{endo_type}-nequip-train",
+                           run_name=f"Pdcage-{endo_type}-nequip-train-ver1",
                            verbose=True,
                            structures = structures,
                            module = 'nequip',

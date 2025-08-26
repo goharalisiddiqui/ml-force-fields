@@ -8,7 +8,7 @@ AUTH_FILE = None#os.environ.get('AUTH_FILE', None)
 
 settings = {}
 solv_module = SolvatedMD(system_name='Pd-cage-endoC',
-                           run_name='Pd-cage-endoC-solvated-dmso-3',
+                           run_name='Pd-cage-endoC-solvated-dmso-1',
                            additional_files=['dmso.mol'],
                            external_files={'mlff.nequip.zip': '/mnt/projects/sne/Gohar/5.PROJECT_ML_Potentials_for_MOFs/mlff_framework-dev/saved_runs/Pd-cage/endoC/nequip-cp2k-1/mlff/model.nequip.zip'},
                            verbose=True,
@@ -19,7 +19,9 @@ solv_module = SolvatedMD(system_name='Pd-cage-endoC',
                            settings=settings)
 solv_module.execute(
     slurm_settings={'partition': 'wom',
-                    'gres': 'shard:4',}
+                    'gres': 'shard:4',
+                    'mem': '10G',
+                    }
 )
 
 

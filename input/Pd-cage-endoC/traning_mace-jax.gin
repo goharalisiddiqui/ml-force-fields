@@ -1,0 +1,87 @@
+flags.dtype = "float32"
+flags.debug = False  # If True, enables flags jax_debug_nans and jax_debug_infs
+flags.seed = 7
+flags.profile = False  # If True, profiles the execution time and normalization of the model, requires pip install git+https://github.com/mariogeiger/profile-nn-jax.git
+
+
+logs.directory = "results"
+logs.level = "debug"  # "debug" for more verbose logging, "info" for less verbose logging
+
+dataset.r_max = 5.0
+datasets.train_path = "train_data.xyz"  # in units of eV and Å
+#dataset.config_type_weights = ???
+#dataset.train_num = N
+#dataset.valid_path = N
+#dataset.valid_fraction = N
+#dataset.valid_num = N
+#dataset.test_path = N
+dataset.seed = 2025
+dataset.energy_key = "total_energy"
+dataset.forces_key = "forces"
+#dataset.n_node: int 
+#dataset.n_edge: int 
+#dataset.n_graph: int 
+#dataset.min_n_node: int 
+#dataset.min_n_edge: int 
+#dataset.min_n_graph: int 
+#dataset.n_mantissa_bits: int 
+#dataset.prefactor_stress: float = 
+#dataset.remap_stress: np.ndarray = N
+
+
+# datasets.r_max = 5.0
+# datasets.valid_fraction = 0.05
+# datasets.n_node = 512
+# datasets.n_edge = 2048
+# datasets.n_graph = 6
+# datasets.n_mantissa_bits = 2
+
+
+
+model.radial_basis = @bessel_basis
+bessel_basis.number = 8
+
+model.radial_envelope = @soft_envelope
+
+model.symmetric_tensor_product_basis = True  # symmetric is slightly worse but slightly faster
+model.off_diagonal = False
+model.max_ell = 3
+model.num_interactions = 2
+model.hidden_irreps = "256x0e + 256x1o"
+model.interaction_irreps = "o3_restricted"  # "o3_restricted" seems to be better than "o3_full"
+model.epsilon = 0.4  # set to None to use the default value of MACE, 1/sqrt(avg_num_neighbors)
+model.correlation = 3  # 4 is better but 5x slower
+model.gate = @silu
+model.readout_mlp_irreps = "16x0e"
+model.num_species = 4
+model.atomic_energies = "average"
+model.avg_num_neighbors = "average"
+# model.atomic_energies = {
+#     1: -13.587222780835477,
+#     6: -1029.4889999855063,
+#     7: -1484.9814568572233,
+#     8: -2041.9816003861047
+# }
+
+
+loss.energy_weight = 0.01
+loss.forces_weight = 0.99
+loss.stress_weight = 0.0
+
+
+optimizer.algorithm = @amsgrad  # @adam is slightly worse
+optimizer.lr = 0.01
+optimizer.steps_per_interval = 1024
+optimizer.max_num_intervals = 100
+# optimizer.weight_decay = 5e-7
+# optimizer.scheduler = @piecewise_constant_schedule
+# piecewise_constant_schedule.boundaries_and_scales = {
+#     100: 0.1,  # divide the learning rate by 10 after 100 intervals
+#     1000: 0.1,  # divide the learning rate by 10 after 1000 intervals
+# }
+
+train.patience = 2048
+train.ema_decay = 0.99
+train.eval_train = False  # if True, evaluates the whole training set at each eval_interval
+train.eval_test = False
+train.log_errors = "PerAtomMAE"

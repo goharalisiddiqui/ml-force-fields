@@ -97,10 +97,10 @@ timestep 0.0005 #0.5fs timestep
 #fix 3 all nve
 #velocity all create 300 42
 
-fix 000 all npt temp 1.0 300.0 100 iso 1.0 1.0 500  #box/relax aniso 1.0 
-run 10000
+fix 000 all npt temp 1.0 300.0 1000 iso 1.0 1.0 1000  #box/relax aniso 1.0 
+run 100000
 unfix 000
-fix 000 all npt temp 300.0 300.0 100 iso 1.0 1.0 500  #box/relax aniso 1.0 
+fix 000 all npt temp 300.0 300.0 1000 iso 1.0 1.0 1000  #box/relax aniso 1.0 
 
 thermo_style custom step cpu pe ke etotal temp density press vol
 thermo 2000

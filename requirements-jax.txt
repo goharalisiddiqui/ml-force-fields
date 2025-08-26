@@ -4,15 +4,9 @@ scipy
 scikit-learn
 wandb
 
-# PyTorch and related libraries
-# --extra-index-url https://download.pytorch.org/whl/cu128
-# torch==2.7.0+cu128
-# pytorch-lightning
-# nequip==0.7.1
-# mace-torch
-
 # JAX and related libraries
 jax[cuda12]
 flax
 git+https://github.com/ACEsuit/mace-jax
-
+git+https://github.com/deepmind/dm-haiku
+git+https://github.com/mariogeiger/profile-nn-jax.git

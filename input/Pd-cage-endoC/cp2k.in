@@ -21,6 +21,11 @@
 		MULTIPLICITY 1
 		CHARGE 4
 
+		&POISSON
+			PERIODIC NONE
+			POISSON_SOLVER ANALYTIC
+		&END POISSON
+
 		! Parameters needed to set up the Quickstep
 		! framework
 		&QS
@@ -74,6 +79,14 @@
 		! 	PROGRESSION_FACTOR 3
 		! &END MGRID
 	&END DFT
+
+	! Calculate partial charges
+	&PROPERTIES
+		&RESP
+			&SPHERE_SAMPLING ON
+			&END SPHERE_SAMPLING
+		&END RESP
+	&END PROPERTIES
 
 	! A subsystem: coordinates, topology, molecules
 	! and cell

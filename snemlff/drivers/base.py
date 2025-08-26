@@ -276,7 +276,7 @@ class base_driver:
                                       self.run_dir,
                                       partition=self.slurm_settings['partition'],
                                       time=self.slurm_settings['time'],
-                                    mem=self.slurm_settings['mem'])
+                                      mem=self.slurm_settings['mem'])
         remaining_keys = [key for key in self.slurm_settings.keys() if key not in ["partition", "time", "mem"]]
         for key in remaining_keys:
             self.slurm_job.add_config(key, self.slurm_settings[key])

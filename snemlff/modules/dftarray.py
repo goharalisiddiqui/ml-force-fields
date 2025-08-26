@@ -1,23 +1,23 @@
 import os 
-import os 
 from time import sleep
 import shutil
-from fs import *
 from typing import List, Dict
 import sys
 import subprocess
-from io_coordinates import *
 import http.client, urllib
 import ase
 import pickle
 import warnings
 
+from snemlff.utils.filesystem import *
+from snemlff.utils.coordinates_io import *
+
 class DftArray:
     def __init__(self, system_name: str,
                  run_name: str,
                  structures_file: str,
-                 input_root: str = os.path.dirname(os.path.dirname(__file__)) + "/input",
-                 run_root: str = os.path.dirname(os.path.dirname(__file__)) + "/runs",
+                 input_root: str = os.path.join(os.getcwd(), "input"),
+                 run_root: str = os.path.join(os.getcwd(), "runs"),
                  module: str = 'cp2k',
                  verbose: bool = False,
                  force_fresh = False,
@@ -168,8 +168,8 @@ class DftArray:
             for ind, structure in enumerate(self.all_structures):
                 self.replicas.append(self.get_dftengine(run_name=f"replica{ind+1}", structure=structure))
             for replica in self.replicas:
-                replica.run(dry_run=False)
-            print(f"DFT Array {self.run_name}: MD engine started.")
+                replica.run(dry_run=True)
+            print(f"DFT Array {self.run_name}: DFT engine started.")
             self.save_pickle()
         if wait_for_dft:
             print(f"DFT Array {self.run_name}: Waiting for DFT runs to finish.")
@@ -193,10 +193,10 @@ class DftArray:
         input_file = os.path.abspath(os.path.join(self.system_input_dir, self.input_filename))
 
         if self.module == "cp2k":
-            from dftengines.cp2k import cp2k_driver
+            from snemlff.drivers.dftengines.cp2k import cp2k_driver
             
             
-            cp2k_sets = os.path.abspath(os.path.join(self.file_dir, "../cp2k_sets"))
+            cp2k_sets = os.path.abspath(os.path.join(self.file_dir, "../../cp2k_sets"))
             dft = cp2k_driver(input_file = input_file,
                                 run_name=self.run_name + "_" + run_name,
                                 run_dir=dft_dir,
@@ -214,7 +214,7 @@ class DftArray:
             dft.slurm_settings['cpus-per-task'] = "8"
 
         elif self.module == "orca":
-            from dftengines.orca import orca_driver
+            from snemlff.drivers.dftengines.orca import orca_driver
             
             dft = orca_driver(input_file = input_file,
                                 run_name=self.run_name + "_" + run_name,

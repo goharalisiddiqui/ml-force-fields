@@ -1,24 +1,21 @@
 import os
 import sys
-# Add the path to the my modules so all scripts can import them
-sys.path.append(os.path.join(os.path.dirname(__file__), 'drivers'))
-sys.path.append(os.path.join(os.path.dirname(__file__), 'utils'))
-sys.path.append(os.path.join(os.path.dirname(__file__), 'modules'))
 
-from dftarray import DftArray
+sys.path.append(os.getcwd())
+from snemlff.modules.dftarray import DftArray
 
-AUTH_FILE = os.environ.get('AUTH_FILE', None)
+AUTH_FILE = None#os.environ.get('AUTH_FILE', None)
 
 meta = {}
 meta["specorder"] = ["H", "C", "Pd", "N"]
 meta["cp2k_EPS_SCF"] = 1.0E-6
 
-dfta_module = DftArray(system_name='Pd-cage-endoN',
-                           run_name='Pdcage-endoN_dftarray2',
+dfta_module = DftArray(system_name='Pd-cage-endoC',
+                           run_name='Pdcage-endoC_charge',
                            verbose=True,
                            push_notification_credentials_file=AUTH_FILE,
-                           module = 'orca',
-                           structures_file='/mnt/projects/sne/Gohar/5.PROJECT_ML_Potentials_for_MOFs/mlff_framework/saved_runs/Pdcage-endoN/Pdcage-endoN_run2/iter20/mlff/train_data.xyz',
+                           module = 'cp2k',
+                           structures_file='/mnt/projects/sne/Gohar/5.PROJECT_ML_Potentials_for_MOFs/mlff_framework-dev/saved_runs/Pd-cage/endoC/datasets/cp2k_ver1.xyz',
                            meta=meta)
 dfta_module.execute(wait_for_dft=False)
 

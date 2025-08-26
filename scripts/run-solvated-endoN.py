@@ -19,7 +19,9 @@ solv_module = SolvatedMD(system_name='Pd-cage-endoN',
                            settings=settings)
 solv_module.execute(
     slurm_settings={'partition': 'wom',
-                    'gres': 'shard:4',}
+                    'gres': 'shard:4',
+                    'mem': '10G',
+                    }
 )
 
 

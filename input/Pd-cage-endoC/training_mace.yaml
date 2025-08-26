@@ -1,4 +1,5 @@
 ## Config file for MACE model
+## Config file for MACE model
 
   # --config CONFIG       config file to aggregate options (default: None)
   # --train_file TRAIN_FILE

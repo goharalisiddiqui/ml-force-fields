@@ -133,7 +133,10 @@ class SolvatedMD:
             cell = array([[x, 0, 0], [0, y, 0], [0, 0, z]]).astype(float)
         self.meta["cell"] = cell
         self.meta["specorder"] = ["H", "C", "Pd", "N"]
-        self.meta["specorder_full"] = ["H", "C", "Pd", "N", "O", "H", "Cl"]
+        if 'dmso' in self.input_filename.lower():
+            self.meta["specorder_full"] = ["H", "C", "Pd", "N", "Cl", "S", "O", "C", "H"]
+        else:
+            self.meta["specorder_full"] = ["H", "C", "Pd", "N", "O", "H", "Cl"]
         self.meta["lammps_atom_style"] = "full"
         
 

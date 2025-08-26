@@ -1,10 +1,9 @@
-import argparse
 import os
 import numpy as np
-from io_coordinates import *
 from pymatgen.io.cp2k.outputs import Cp2kOutput
-from base import base_driver
+from snemlff.drivers.base import base_driver
 
+from snemlff.utils.coordinates_io import *
 
 class cp2k_driver(base_driver):
     def __init__(self, input_file, 
@@ -16,7 +15,7 @@ class cp2k_driver(base_driver):
         
         self.slurm_settings = {"partition": "zencloud", 
                                "time": "30:00:00", 
-                               "mem": "60G",
+                               "mem": "32G",
                                "ntasks": 4,
                                "cpus-per-task": 8}
         self.runtime_env = {"OMP_NUM_THREADS": "8"}
