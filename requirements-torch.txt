@@ -3,10 +3,11 @@ numpy
 scipy
 scikit-learn
 wandb
+ase
 
 # PyTorch and related libraries
 --extra-index-url https://download.pytorch.org/whl/cu128
 torch==2.7.0+cu128
 pytorch-lightning
-nequip==0.7.1
+nequip==0.15.0
 
