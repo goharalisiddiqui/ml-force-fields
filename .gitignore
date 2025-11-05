@@ -5,3 +5,4 @@ logs/
 wandb/
 debug_sample/
 saved_runs/
+train_runs/

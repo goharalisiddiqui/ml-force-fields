@@ -2,7 +2,7 @@ import os
 import sys
 
 sys.path.append(os.getcwd())
-from snemlff.modules.dftarray import DftArray
+from gslibs.modules.dftarray import DftArray
 
 AUTH_FILE = None#os.environ.get('AUTH_FILE', None)
 

@@ -10,8 +10,8 @@ from MDAnalysis.transformations.translate import center_in_box
 from MDAnalysis.coordinates.LAMMPS import DATAWriter
 import ase
 
-from snemlff.utils.filesystem import *
-from snemlff.utils.coordinates_io import *
+from gslibs.utils.filesystem import *
+from gslibs.utils.coordinates_io import *
 
 GROMACS_TYPE_TO_LAMMPS_TYPE = {
     'HA': '1',
@@ -176,7 +176,7 @@ class SolvatedMD:
     def set_mdengine(self, md_name):
         self.md = None
         if md_name == "lammps":
-            from snemlff.drivers.mdengines.lammps import lammps_driver
+            from gslibs.drivers.mdengines.lammps import lammps_driver
             
             md_dir = os.path.abspath(os.path.join(self.run_dir, "md_solvated"))
             input_file = os.path.abspath(os.path.join(self.system_input_dir, self.input_filename))

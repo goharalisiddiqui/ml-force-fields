@@ -1,0 +1,6 @@
+[submodule "gslibs/utils"]
+	path = gslibs/utils
+	url = git@git.nano.cit.tum.de:sne/projects/gslibs/utils.git
+[submodule "gslibs/drivers"]
+	path = gslibs/drivers
+	url = git@git.nano.cit.tum.de:sne/projects/gslibs/drivers.git

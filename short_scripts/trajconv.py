@@ -5,8 +5,8 @@ from ase.data import atomic_numbers
 
 
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
-from snemlff.utils.coordinates_io import *
-from snemlff.utils.filesystem import *
+from gslibs.utils.coordinates_io import *
+from gslibs.utils.filesystem import *
 
 def parse_args():
     parser = argparse.ArgumentParser(description='Convert trajectory file format')

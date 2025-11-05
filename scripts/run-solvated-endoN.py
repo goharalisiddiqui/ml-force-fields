@@ -2,7 +2,7 @@ import os
 import sys
 
 sys.path.append(os.getcwd())
-from snemlff.modules.solvatedmd import SolvatedMD
+from gslibs.modules.solvatedmd import SolvatedMD
 
 AUTH_FILE = None#os.environ.get('AUTH_FILE', None)
 

@@ -2,7 +2,7 @@ import os
 import sys
 
 sys.path.append(os.getcwd())
-from snemlff.modules.singlemlff import SingleMLFF
+from gslibs.modules.singlemlff import SingleMLFF
 
 
 meta = {}

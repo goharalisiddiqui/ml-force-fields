@@ -3,8 +3,8 @@ from typing import List, Dict
 import sys
 import subprocess
 
-from snemlff.utils.filesystem import *
-from snemlff.utils.io import *
+from gslibs.utils.filesystem import *
+from gslibs.utils.io import *
 
 class SingleMLFF:
     def __init__(self, system_name: str,
@@ -101,7 +101,7 @@ class SingleMLFF:
     def set_mlffengine(self, mlff_name = 'nequip'):
         self.mlff = None
         if mlff_name == "nequip" or mlff_name == "allegro":
-            from snemlff.drivers.mlmodels.nequip import nequip_driver
+            from gslibs.drivers.mlmodels.nequip import nequip_driver
             
             base_config = os.path.abspath(os.path.join(self.system_input_dir, self.input_filename))
             run_dir = os.path.abspath(os.path.join(self.run_dir, "mlff"))

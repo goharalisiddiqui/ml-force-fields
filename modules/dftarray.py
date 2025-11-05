@@ -9,8 +9,8 @@ import ase
 import pickle
 import warnings
 
-from snemlff.utils.filesystem import *
-from snemlff.utils.coordinates_io import *
+from gslibs.utils.filesystem import *
+from gslibs.utils.coordinates_io import *
 
 class DftArray:
     def __init__(self, system_name: str,
@@ -193,7 +193,7 @@ class DftArray:
         input_file = os.path.abspath(os.path.join(self.system_input_dir, self.input_filename))
 
         if self.module == "cp2k":
-            from snemlff.drivers.dftengines.cp2k import cp2k_driver
+            from gslibs.drivers.dftengines.cp2k import cp2k_driver
             
             
             cp2k_sets = os.path.abspath(os.path.join(self.file_dir, "../../cp2k_sets"))
@@ -214,7 +214,7 @@ class DftArray:
             dft.slurm_settings['cpus-per-task'] = "8"
 
         elif self.module == "orca":
-            from snemlff.drivers.dftengines.orca import orca_driver
+            from gslibs.drivers.dftengines.orca import orca_driver
             
             dft = orca_driver(input_file = input_file,
                                 run_name=self.run_name + "_" + run_name,
