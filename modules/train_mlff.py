@@ -1,7 +1,10 @@
 import os 
+import shutil
 import sys
 import subprocess
 from typing import List, Dict, Optional
+
+import pathlib
 
 from gslibs.utils.filesystem import backup_move
 
@@ -22,6 +25,7 @@ class TrainMLFF:
                  slurm_settings: Optional[Dict[str, str]] = {},
                  slurm_preamble: Optional[List[str]] = [],
                  mlff_config: Optional[Dict] = {},
+                 data_filter: Optional[Dict] = {}
                  ):
         # Check required arguments
         assert not None in [system_name, run_name, input_root, verbose]
@@ -61,9 +65,9 @@ class TrainMLFF:
         ###################################################
         # Make the run directory
         ###################################################
-        if not os.path.exists(run_root):
-            os.makedirs(run_root)
         run_dir = os.path.join(run_root, run_name)
+        if not os.path.exists(run_dir):
+            os.makedirs(run_dir)
         
         ###################################################
         # Copy stdout and stderr to a log file
@@ -71,6 +75,7 @@ class TrainMLFF:
         log_file = os.path.join(run_dir, f"out.log")
         if os.path.exists(log_file):
             backup_move(log_file)
+        pathlib.Path(log_file).touch()
         tee = subprocess.Popen(["tee", log_file], stdin=subprocess.PIPE)
         # Cause tee's stdin to get a copy of our stdin/stdout (as well as that
         # of any child processes we spawn)
@@ -96,6 +101,7 @@ class TrainMLFF:
         self.slurm_settings = slurm_settings
         self.slurm_preamble = slurm_preamble
         self.mlff_config = mlff_config
+        self.data_filter = data_filter
         self.settings = settings
         self.file_dir = os.path.dirname(os.path.abspath(__file__))
         self.structures = structures
@@ -120,8 +126,12 @@ class TrainMLFF:
             })
         if self.mlff_config:
             self.mlff.config_update(self.mlff_config)
-        
     
+    def filter_structures(self):
+        if self.data_filter:
+            print(f"[{type(self).__name__} {self.run_name}]: Filtering training data based on provided criteria.")
+            self.mlff.filter_training_data(self.data_filter)
+
     def set_mlffengine(self):
         self.mlff = None
         if self.module == "nequip":
@@ -143,6 +153,7 @@ class TrainMLFF:
         self.add_files()
         self.mlff.append_preamble_lines(self.slurm_preamble)
         self.update_config_entries()
+        self.filter_structures()
 
     def add_files(self):
         for fn, path in self.external_files.items():

@@ -6,9 +6,9 @@ module: nequip
 run_name: biodimers/run_cutoff_20.0
 input_filename: train.yaml
 settings:
-  specorder: [H, C, N, O, S]
+  specorder: [H, C, N, O]
 structures:
-  - data/biodimers/bioDimers_monomers_forces_relaxed_pbc.xyz
+  - data/biodimers/bio_dimers.xyz
 slurm_settings:
   partition: "gpucloud"
   time: "4-00:00:00"
@@ -23,4 +23,6 @@ slurm_preamble:
   - source /mnt/projects/sne/Gohar/1.MLFF/mlff/.venv/bin/activate
 mlff_config:
   cutoff_radius: 20.0
+data_filter:
+  label: CC
 ##########################################

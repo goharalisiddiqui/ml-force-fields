@@ -46,6 +46,7 @@ run_config['copy_directories'] = config.get('copy_directories', {})
 run_config['slurm_settings'] = config.get('slurm_settings', {})
 run_config['slurm_preamble'] = config.get('slurm_preamble', [])
 run_config['mlff_config'] = config.get('mlff_config', {})
+run_config['data_filter'] = config.get('data_filter', {})
 
 mod = TrainMLFF(**run_config)
 
