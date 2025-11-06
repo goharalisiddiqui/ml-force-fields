@@ -5,7 +5,7 @@ import argparse
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from modules.train_mlff import TrainMLFF
+from mlff_framework.modules.single_mlff import TrainMLFF
 
 AUTH_FILE = None#os.environ.get('AUTH_FILE', None)
 

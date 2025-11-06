@@ -137,7 +137,7 @@ class TrainMLFF:
         if self.module == "nequip":
             from gslibs.drivers.mlmodels.nequip import NequipDriver as MLFFDriver
             
-        run_dir = os.path.abspath(os.path.join(self.run_dir, "mlff"))
+        run_dir = self.run_dir
         mlff = MLFFDriver(input_file=self.input_file,
                             run_name=self.run_name,
                             run_dir=run_dir,
