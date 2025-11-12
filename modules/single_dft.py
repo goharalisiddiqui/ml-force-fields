@@ -4,41 +4,13 @@ from modules.single_base import SingleBase
 
 class SingleDFT(SingleBase):
     def __init__(self,
-                 system_name: str,
-                 run_name: str, 
-                 input_filename: str,
-                 structure_file: str,
-                 input_root: str,
-                 run_root: str,
                  module: str,
-                 coordinate_files: Dict[str, str] = {},
-                 additional_files: List[str] = [],
-                 external_files: Dict[str, str] = {},
-                 copy_directories: Dict[str, str] = {},
-                 slurm_settings: Optional[Dict[str, str]] = {},
-                 slurm_preamble: Optional[List[str]] = [],
-                 settings: Optional[Dict] = {},
-                 verbose: bool = False,
-                 output_to_file: bool = True,
+                 structure_file: str,
+                 **base_kwargs
                 ):
         self.module_name = module
         self.module_type = "dft"
-        super().__init__(
-                         system_name=system_name,
-                         run_name=run_name,
-                         input_filename=input_filename,
-                         input_root=input_root,
-                         run_root=run_root,
-                         coordinate_files=coordinate_files,
-                         additional_files=additional_files,
-                         external_files=external_files,
-                         copy_directories=copy_directories,
-                         slurm_settings=slurm_settings,
-                         slurm_preamble=slurm_preamble,
-                         settings=settings,
-                         verbose=verbose,
-                         output_to_file=output_to_file,
-                        )
+        super().__init__(**base_kwargs)
         if not os.path.exists(structure_file):
             self.raise_error(f"Structure file {structure_file} not found.")
         self.structure_file = structure_file
@@ -49,7 +21,7 @@ class SingleDFT(SingleBase):
         self.module = None
         input_file = os.path.abspath(os.path.join(self.system_input_dir, self.input_filename))
         self.collect_cell_info(self.structure_file)
-        run_dir = os.path.join(self.run_dir, self.module_name)
+        run_dir = self.driver_dir
         if self.module_name == "cp2k":
             from gslibs.drivers.dftengines.cp2k import Cp2kDriver
             cp2k_required_settings = ['cp2k_data_dir', 'cp2k_EPS_SCF']

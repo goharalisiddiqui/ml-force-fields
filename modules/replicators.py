@@ -73,7 +73,35 @@ class StructurePertubator(ReplicatorBase):
             structure = new_module.module.coordinate_files[structure_filename]
         except KeyError:
             self.raise_error(f"Structure file {structure_filename} not found in module.")
-        perturb = self.args['preturbation_amplitude']
+        perturb = self.args['perturbation_amplitude']
+        if perturb is not None:
+            structure.set_positions(structure.get_positions() + np.random.uniform(-perturb, perturb, structure.get_positions().shape))
+        new_module.module.coordinate_files[structure_filename] = structure
+        self.count_created += 1
+        return new_module
+
+    def __len__(self) -> int:
+        return self.args['n_replicas'] 
+
+class MDfailCriterion(ReplicatorBase):
+    ''' 
+    Analyses the MD trajectories from replicas of previous iteration 
+    and selects structures based on a fail criterion or last frame if no fails.
+    '''
+
+    def get_required_args(self) -> List[str]:
+        return ['perturbation_amplitude', 'n_replicas']
+
+    def modify(self, module: SingleBase) -> SingleBase:
+        if self.count_created >= len(self):
+            self.raise_error(f"Cannot create more than {len(self)} replicas.")
+        new_module = copy.deepcopy(module)  # Here you would create a deep copy and modify it
+        structure_filename = self.args.get('structure_file_name', 'structure.xyz')
+        try:
+            structure = new_module.module.coordinate_files[structure_filename]
+        except KeyError:
+            self.raise_error(f"Structure file {structure_filename} not found in module.")
+        perturb = self.args['perturbation_amplitude']
         if perturb is not None:
             structure.set_positions(structure.get_positions() + np.random.uniform(-perturb, perturb, structure.get_positions().shape))
         new_module.module.coordinate_files[structure_filename] = structure
