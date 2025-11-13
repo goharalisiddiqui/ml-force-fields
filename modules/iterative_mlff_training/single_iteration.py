@@ -6,12 +6,13 @@ import subprocess
 import random
 from time import sleep
 import pickle
-from typing import List, Dict, Optional
+from typing import List, Dict, Optional, Union
 from collections import OrderedDict
 import warnings
 
 from gslibs.utils.filesystem import backup_move
-from gslibs.utils.coordinates_io import pdb_to_ase
+from gslibs.utils.common import update_dict_recursive
+from modules.utils.monitors import monitor_resolver
 
 DRY_RUN = False
 
@@ -24,7 +25,8 @@ class MLFFTrainingIteration:
                  force_fresh: bool = True,
                  structure_file: str = "",
                  modules: Dict[str, str] = {},
-                 replicators: Dict[str, int] = {},
+                 replicators: Dict[str, Dict[str, Union[str, int, float]]] = {},
+                 monitors: Dict[str, Dict[str, Union[str, int, float]]] = {},
                  input_filenames: Dict[str, str] = {},
                  coordinate_files: Dict[str, Dict[str, str]] = {},
                  additional_files: Dict[str, List[str]] = {},
@@ -46,7 +48,7 @@ class MLFFTrainingIteration:
             if not os.path.exists(os.path.join(input_root, system_name, m, modules[m], input_filenames[m])):
                 self.raise_error(f"Input file {input_filenames[m]} for module type '{m}' does not exist.")
             if m != 'mlff' and m not in replicators:
-                self.raise_error(f"Number of replicators for module type '{m}' not specified in replicators dictionary.")
+                self.raise_error(f"Replicator for module type '{m}' not specified in replicators dictionary.")
             if not os.path.exists(os.path.join(input_root, system_name, m, modules[m])):
                 self.raise_error(f"Input directory for module type '{m}' does not exist.")
         
@@ -77,13 +79,13 @@ class MLFFTrainingIteration:
             os.makedirs(run_dir)
         if output_to_file:
             self.setup_logging()
-            
 
         self.verbose = verbose
         self.file_dir = os.path.dirname(__file__)
 
         self.modules = modules
         self.replicators = replicators
+        self.monitors = monitors
         self.structure_file = structure_file
         self.input_filenames = input_filenames
         self.coordinate_files = coordinate_files
@@ -99,9 +101,19 @@ class MLFFTrainingIteration:
         
         self.additional_mlff_training_data = [] # List of additional structures to add to MLFF training (from previous iterations etc.)
 
+        self.setup_execution_script()
         self.change_status("INITIALIZED")
         # FIXME: Check if iteration already exists and load status
 
+    def update_replicators(self, new_replicators: Dict[str, Dict[str, Union[str, int, float]]]):
+        for mod in ['dft', 'md']:
+            if mod not in new_replicators:
+                self.raise_error(f"Replicator for module type '{mod}' not specified in new_replicators dictionary.")
+        update_dict_recursive(self.replicators, new_replicators)
+    
+    def update_monitors(self, new_monitors: Dict[str, Dict[str, Union[str, int, float]]]):
+        update_dict_recursive(self.monitors, new_monitors)
+        
     def setup_logging(self):
         log_file = os.path.join(self.run_dir, f"{type(self).__name__}.log")
         if os.path.exists(log_file):
@@ -115,6 +127,7 @@ class MLFFTrainingIteration:
     
     def setup_execution_script(self):
         self.execution_script = OrderedDict()
+        # self.execution_script["INITIALIZED"] = self.step_initialize_modules
         self.execution_script["DFT_STARTED"] = self.step_dft_started
         self.execution_script["DFT_FINISHED"] = self.step_dft_finished
         self.execution_script["DFT_COMPLETED"] = self.step_dft_completed
@@ -139,44 +152,6 @@ class MLFFTrainingIteration:
     
     def raise_error(self, message: str):
         raise ValueError(f"[{type(self).__name__} {self.iter_name}]: {message}")
-    
-    # @staticmethod
-    # def get_failed_run_paths(runs, additional_pass=None):
-    #     paths = []
-    #     all_pass_criteria = ["COMPLETED"]
-    #     if additional_pass is not None and isinstance(additional_pass, list) and len(additional_pass) > 0:
-    #         all_pass_criteria += additional_pass
-    #     for run in runs:
-    #         if run.check_status() not in all_pass_criteria:
-    #             paths.append(run.run_dir)
-    #     return paths    
-    
-    # def add_md_fail_criterion(self, iterval, filename, column_index, cancel_criteria):
-    #     self.md_fail_check = {"iterval": iterval, "filename": filename, "column_index": column_index, "cancel_criteria": cancel_criteria}
-    
-    # def md_criterion_check(self):
-    #     if self.md_fail_check is None:
-    #         return
-    #     done = False
-    #     while not done:
-    #         done = True
-    #         for run in self.md:
-    #             run.check_from_file(filename=self.md_fail_check["filename"],
-    #                                 column_index=self.md_fail_check["column_index"],
-    #                                 criterion_type=self.md_fail_check["criterion_type"],
-    #                                 threshold=self.md_fail_check["threshold"])
-    #             # print(f"Cycle check: {run.run_name} - {run.status}")
-    #             if run.is_job_running():
-    #                 done = False
-    #         sleep(self.md_fail_check["iterval"])
-
-    # def run_ready(self):
-    #     ready = True and len(self.dft) > 0
-    #     ready = ready and self.mlff is not None
-    #     ready = ready and len(self.md) > 0
-    #     if ready and self.status == "INITIALIZED":
-    #         self.status = "READY"
-    #     return ready
     
     def save_module(self):
         pk = os.path.join(self.run_dir, "module.pkl")
@@ -211,12 +186,6 @@ class MLFFTrainingIteration:
         # Setup execution script in case steps were updated
         module.setup_execution_script()
         return module
-    
-    # def get_all_fail_frame_paths(self):
-    #     paths = []
-    #     for md_replica in self.md:
-    #         paths.append(md_replica.get_fail_frame_path())
-    #     return paths
     
     ###################################################
     # Here we initilize the drivers of each step
@@ -341,39 +310,69 @@ class MLFFTrainingIteration:
         self.mods["md"].execute(dry_run = DRY_RUN)
     
     def step_md_finished(self):
-        self.log_line(f"Waiting for MD calculations...")
-        if DRY_RUN:
-            return
-        self.mods["md"].wait_for_runs()
+        '''
+        Wait for MD calculations to finish, with optional monitoring
+        '''
+        md_monitor = self.monitors.get("md", None)
+        if md_monitor is None:
+            for md_replica in self.mods["md"].module:
+                md_replica.add_monitor(md_monitor) 
+            self.log_line(f"Waiting for MD calculations...")
+            if DRY_RUN:
+                return
+            self.mods["md"].wait_for_runs()
+        else:
+            monitor_instance = monitor_resolver(md_monitor)
+            self.log_line(f"Waiting for MD calculations with monitoring...")
+            self.mods["md"].wait_and_monitor_runs(monitor_instance)
 
     ###################################################
     # Main execution function
     ###################################################
+    
+    # This is the main execution function
     def execute(self, dry_run: bool = False):
-        global DRY_RUN
-        DRY_RUN = dry_run
         if not hasattr(self, 'execution_script'):
             self.setup_execution_script()
-        skip_steps = list(self.execution_script.keys()).index(self.status) + 1 \
-            if self.status not in ["INITIALIZED"] else 0
-        if skip_steps > 0:
-            if self.force_fresh:
-                self.raise_error(f"Cannot force fresh run from status {self.status}")
-            if self.status == "COMPLETED":
-                self.log_line(f"Module already completed in previous run.") 
-                return True
-            if self.status not in self.execution_script.keys():
-                self.raise_error(f"Unknown status {self.status} encountered.")
+        if self.status not in ["INITIALIZED"] and self.force_fresh:
+            self.raise_error(f"Cannot force fresh run from status {self.status}")
         
-        for step, stepfunct in self.execution_script.items():
-            if skip_steps > 0:
-                skip_steps -= 1
-                continue
-            self.log_line(f"Starting execution of {step}") 
-            stepfunct()
-            self.change_status(step)
-            self.save_module()
-            
-        self.status = "COMPLETED"
+        while not self.step(dry_run=dry_run):
+            pass
         return True
+    
+    def step(self, dry_run: bool = False, savemodule: bool = True) -> bool:
+        '''
+        Execute the next step in the execution script.
+        Returns True if the iteration is completed, False otherwise.
+        '''
+        global DRY_RUN
+        DRY_RUN = dry_run
+        
+        if self.status == "COMPLETED":
+            return True
+        if not hasattr(self, 'execution_script'):
+            self.setup_execution_script()
+        if self.status not in list(self.execution_script.keys()) + ["INITIALIZED"]:
+            self.raise_error(f"Unknown status {self.status} encountered.")
+        
+        next_idx = list(self.execution_script.keys()).index(self.status) + 1 if self.status != "INITIALIZED" else 0
+        if next_idx >= len(self.execution_script):
+            self.change_status("COMPLETED")
+            if savemodule:
+                self.save_module()
+            self.log_line(f"Iteration {self.iter_name} completed.")
+            return True
+
+        execution_step = list(self.execution_script.keys())[next_idx]
+        stepfunct = self.execution_script[execution_step]
+        self.log_line(f"Starting execution of {execution_step}") 
+        stepfunct()
+        self.change_status(execution_step)
+        if savemodule:
+            self.save_module()
+        
+        if self.status == "COMPLETED":
+            return True
+        return False
     

@@ -1,23 +1,19 @@
 import pathlib
 import sys
 import os 
-import shutil
 import subprocess
-import random
 from time import sleep
 import pickle
 from typing import List, Dict, Optional, Any
-from collections import OrderedDict
-import warnings
 import copy
 
-import numpy as np
 from abc import ABC, abstractmethod
 
 from gslibs.utils.filesystem import backup_move
-from gslibs.utils.coordinates_io import any_to_ase
+from modules.utils.replicators import replicator_resolver
 from mlff_framework.modules.single_base import SingleBase
-from mlff_framework.modules.replicators import ReplicatorBase
+from mlff_framework.modules.utils.monitors import MonitorBase
+
 
 class ArrayBase(ABC):
     def __init__(self, 
@@ -71,15 +67,7 @@ class ArrayBase(ABC):
         ###################################################
         # Set up replicator
         ###################################################
-        if replicator['type'] == 'random_structure_perturbation':
-            from mlff_framework.modules.replicators import StructurePertubator as replicator_cls
-        elif replicator['type'] == 'identity':
-            from mlff_framework.modules.replicators import Identity as replicator_cls
-        elif replicator['type'] == 'md_fail_criterion':
-            from mlff_framework.modules.replicators import MDfailCriterion as replicator_cls
-        else:
-            self.raise_error(f"Unknown replicator type '{replicator['type']}'")
-        self.replicator = replicator_cls(replicator)
+        self.replicator = replicator_resolver(replicator)
 
         ###################################################
         # Set class variables
@@ -143,6 +131,19 @@ class ArrayBase(ABC):
             print(print_seq[idx % len(print_seq)], end='\r', flush=True)
             idx += 1
             sleep(patience)
+    
+    def wait_and_monitor_runs(self, monitor: MonitorBase, patience: int = 1):
+        print_seq = ['|', '/', '-', '\\']
+        idx = 0
+        while self.is_running():
+            print(print_seq[idx % len(print_seq)], end='\r', flush=True)
+            idx += 1
+            sleep(patience)
+        if idx > 5: # Start monitoring after some waiting to let the simulation engine initialize.
+            for mod in self.module:
+                if monitor.analyse(mod):
+                    self.log_line(f"Monitor criterion met for module {mod.run_name}. Cancelling job.")
+                    mod.cancel_job()
 
     def is_running(self) -> bool:
         for mod in self.module:

@@ -143,6 +143,9 @@ class SingleBase(ABC):
     def is_running(self):
         return self.module.is_running()
 
+    def cancel_job(self):
+        self.module.slurm_job.cancel_job()
+
     def is_completed(self):
         return self.module.is_completed()
     

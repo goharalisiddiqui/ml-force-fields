@@ -6,11 +6,12 @@ import subprocess
 import random
 from time import sleep
 import pickle
-from typing import List, Dict, Optional
+from typing import List, Dict, Optional, Union
 from collections import OrderedDict
 import warnings
 
 from gslibs.utils.filesystem import backup_move
+from mlff_framework.modules.utils.monitors import monitor_resolver
 from modules.iterative_mlff_training.single_iteration import MLFFTrainingIteration
 
 DRY_RUN = False
@@ -106,18 +107,6 @@ class MLFFTraining:
         os.dup2(tee.stdin.fileno(), sys.stdout.fileno())
         os.dup2(tee.stdin.fileno(), sys.stderr.fileno())
     
-    def setup_execution_script(self):
-        self.execution_script = OrderedDict()
-        self.execution_script["DFT_STARTED"] = self.step_dft_started
-        self.execution_script["DFT_FINISHED"] = self.step_dft_finished
-        self.execution_script["DFT_COMPLETED"] = self.step_dft_completed
-        self.execution_script["DFT_DONE"] = self.step_dft_done
-        self.execution_script["MLFF_STARTED"] = self.step_mlff_start
-        self.execution_script["MLFF_FINISHED"] = self.step_mlff_finished
-        self.execution_script["MLFF_COMPLETED"] = self.step_mlff_completed
-        self.execution_script["MD_STARTED"] = self.step_md_start
-        self.execution_script["MD_FINISHED"] = self.step_md_finished
-
     def change_status(self, new_status: str):
         self.status = new_status
         self.log_line(f"Status changed to {new_status}")
@@ -127,7 +116,6 @@ class MLFFTraining:
     
     def raise_error(self, message: str):
         raise ValueError(f"[{type(self).__name__} {self.run_name}]: {message}")
-
     
     def save_module(self):
         pk = os.path.join(self.run_dir, "module.pkl")
@@ -143,6 +131,7 @@ class MLFFTraining:
         # Update config entries if provided
         for key, value in config.items():
             if key in ['input_root', 'system_name', 'run_dir', 'run_name',
+                       'num_iterations', 'num_replicas', 'structure_file',
                        'modules', 'input_filenames', 'coordinate_files', 
                        'additional_files', 'external_files',
                        'copy_directories', 'slurm_settings', 'slurm_preambles',
@@ -153,20 +142,25 @@ class MLFFTraining:
         if module.output_to_file:
             module.setup_logging()
 
+        # Setup execution script in case steps were updated
+        if hasattr(module, 'iterations') and len(module.iterations) > 0:
+            module.iterations[-1].setup_execution_script()
+    
         # If we want to force start from a specific step
         if force_start_last_iteration_from is not None:
             if not hasattr(module, 'iterations') or len(module.iterations) == 0:
                 module.raise_error("Cannot force to start from a specific step as no previous iteration exists.")
-            if force_start_last_iteration_from not in module.execution_script.keys():
+            if force_start_last_iteration_from not in list(module.iterations[-1].execution_script.keys()) + ["INITIALIZED"]:
                 module.raise_error(f"Cannot force to start from step '{force_start_last_iteration_from}' as it is not a valid step.")
             module.iterations[-1].change_status(force_start_last_iteration_from)
-        
-        # Setup execution script in case steps were updated
-        if hasattr(module, 'iterations') and len(module.iterations) > 0:
-            module.iterations[-1].setup_execution_script()
         return module
+        
 
-    def create_iteration(self, iteration_name: str, replicators: Dict[str, int]):
+    def create_iteration(self, 
+                         iteration_name: str, 
+                         replicators: Dict[str, int], 
+                         monitors: Dict[str, int]
+                        ) -> MLFFTrainingIteration:
         return MLFFTrainingIteration(
             input_root=self.input_root,
             system_name=self.system_name,
@@ -176,6 +170,7 @@ class MLFFTraining:
             structure_file=self.structure_file,
             modules=self.modules,
             replicators=replicators,
+            monitors=monitors,
             input_filenames=self.input_filenames,
             coordinate_files=self.coordinate_files,
             additional_files=self.additional_files,
@@ -186,11 +181,45 @@ class MLFFTraining:
             mlff_config=self.mlff_config,
             settings=self.settings,
             verbose=self.verbose,
-            output_to_file=self.output_to_file
+            output_to_file=False,
         )
         
+    def get_md_replicator(self, iteration_index: int) -> Dict[str, Union[str, int]]:
+        return {
+            "type": "identity",
+            "n_replicas": self.num_replicas
+        }
     
-
+    def get_dft_replicator(self, iteration_index: int) -> Dict[str, Union[str, int]]:
+        if iteration_index == 0:
+            return {
+                "type": "random_structure_perturbation",
+                "n_replicas": self.num_replicas,
+                "perturbation_amplitude": 0.1
+            }
+        else:
+            return {
+                "type": "md_fail_criterion",
+                "md_array_module": self.iterations[iteration_index-1].mods["md"],
+                "monitor": monitor_resolver(self.get_md_monitor(iteration_index-1)),
+                "trajectory_filename": "system.xyz", # Trajectory file produced by MD
+                "structure_filename": "structure.xyz", # Structure file to be used for DFT
+            }
+    
+    def get_md_monitor(self, iteration_index: int) -> Dict[str, Union[str, int]]:
+        return {
+            "type": "colvar_monitor",
+            "threshold": 0.5,
+            "criterion_type": "max",
+            "column_name": "rmsd",
+            "plumed_filename": "COLVAR.fixed"
+        }
+    
+    def get_dft_monitor(self, iteration_index: int) -> Dict[str, Union[str, int]]:
+        return {
+            # No monitor for now
+        }
+    
     ###################################################
     # Main execution function
     ###################################################
@@ -203,7 +232,17 @@ class MLFFTraining:
             self.log_line(f"Found {len(self.iterations)} existing iterations.")
             if self.iterations[-1].status != "COMPLETED":
                 self.log_line(f"Last iteration not completed. Status: {self.iterations[-1].status}. Resuming...")
-                self.iterations[-1].execute(dry_run=DRY_RUN)
+                self.save_module()
+                self.iterations[-1].update_replicators({
+                    "md": self.get_md_replicator(len(self.iterations)-1),
+                    "dft": self.get_dft_replicator(len(self.iterations)-1)
+                })
+                self.iterations[-1].update_monitors({
+                    "md": self.get_md_monitor(len(self.iterations)-1),
+                    "dft": self.get_dft_monitor(len(self.iterations)-1)
+                })
+                while not self.iterations[-1].step(dry_run=dry_run, savemodule=False):
+                    self.save_module()
             self.log_line("All iterations completed.")
             n_completed_iterations = len(self.iterations)
         else:
@@ -213,26 +252,17 @@ class MLFFTraining:
         while n_completed_iterations < self.num_iterations:
             iter_name = f"iteration_{n_completed_iterations+1}"
             self.log_line(f"Starting iteration {iter_name}...")
-            replicators = {}
-            replicators["md"] = {
-                    "type": "identity",
-                    "n_replicas": self.num_replicas
-                }
-            if n_completed_iterations == 0:
-                replicators["dft"] = {
-                    "type": "random_structure_perturbation",
-                    "n_replicas": self.num_replicas,
-                    "perturbation_amplitude": 0.1
-                }
-            else:
-                replicators["dft"] = {
-                    "type": "md_fail_criterion",
-                    "n_replicas": self.num_replicas,
-                    "perturbation_amplitude": 0.1
-                }
+            replicators = {
+                "md": self.get_md_replicator(n_completed_iterations),
+                "dft": self.get_dft_replicator(n_completed_iterations)
+            }
+            monitors = {
+                "md": self.get_md_monitor(n_completed_iterations),
+                "dft": self.get_dft_monitor(n_completed_iterations)
+            }
             
             self.log_line(f"Initializing iteration {iter_name}...")
-            iteration = self.create_iteration(iter_name, replicators=replicators)
+            iteration = self.create_iteration(iter_name, replicators=replicators, monitors=monitors)
             
             # Add additional MLFF training data from previous iterations
             for i in range(n_completed_iterations):
@@ -240,7 +270,9 @@ class MLFFTraining:
                     iteration.add_additional_mlff_training_data(f"{dft_replica.driver_dir}/final_structure.xyz")
             
             self.iterations.append(iteration)
-            iteration.execute(dry_run=DRY_RUN)
+            self.save_module()
+            while not iteration.step(dry_run=dry_run, savemodule=False):
+                self.save_module()
             n_completed_iterations += 1
             self.log_line(f"Iteration {iter_name} completed.")
 
