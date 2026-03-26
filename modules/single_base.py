@@ -23,6 +23,7 @@ class SingleBase(ABC):
                  input_filename: str,
                  input_root: str,
                  run_root: str,
+                 run_tag: str = "",
                  coordinate_files: Dict[str, str] = {},
                  additional_files: List[str] = [],
                  external_files: Dict[str, str] = {},
@@ -30,6 +31,8 @@ class SingleBase(ABC):
                  slurm_settings: Optional[Dict[str, str]] = {},
                  slurm_preamble: Optional[List[str]] = [],
                  settings: Optional[Dict] = {},
+                 extra_precommands: List[str] = [],
+                 extra_postcommands: List[str] = [],
                  verbose: bool = False,
                  output_to_file: bool = True,
                  subdir_run: bool = True
@@ -51,6 +54,7 @@ class SingleBase(ABC):
         self.system_name = system_name
         self.run_root = run_root
         self.run_name = run_name
+        self.run_tag = run_tag
         self.system_input_dir = system_input_dir
         self.input_filename = input_filename
         self.verbose = verbose
@@ -61,6 +65,8 @@ class SingleBase(ABC):
         self.slurm_settings = slurm_settings
         self.slurm_preamble = slurm_preamble
         self.settings = settings
+        self.extra_precommands = extra_precommands
+        self.extra_postcommands = extra_postcommands
         self.module = None
         self.output_to_file = output_to_file
 
@@ -133,6 +139,10 @@ class SingleBase(ABC):
             if not os.path.exists(source):
                 self.raise_error(f"Copy directory {source} not found.")
             self.module.add_copy_directory(source, dest)
+        for command in reversed(self.extra_precommands):
+            self.module.prepend_slurm_command(command)
+        for command in self.extra_postcommands:
+            self.module.append_slurm_command(command)
 
     def execute(self, dry_run: bool = False):
         if not hasattr(self, "module") or self.module is None:

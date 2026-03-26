@@ -22,6 +22,7 @@ class MLFFTrainingIteration:
                  system_name: str,
                  run_root: str,
                  iteration_name: str,
+                 run_tag: str = "",
                  force_fresh: bool = True,
                  structure_file: str = "",
                  modules: Dict[str, str] = {},
@@ -57,6 +58,7 @@ class MLFFTrainingIteration:
         self.system_name = system_name
         self.iter_name = iteration_name
         self.run_dir = run_dir
+        self.run_tag = run_tag
 
         self.run_dirs = {
             "dft": os.path.join(run_dir, "dft"),
@@ -217,6 +219,7 @@ class MLFFTrainingIteration:
         self.mods["mlff"] = SingleMLFF(
             system_name=self.system_name,
             run_name=self.iter_name,
+            run_tag=self.run_tag,
             input_filename=self.input_filenames.get("mlff"),
             input_root=self.input_root,
             run_root=self.run_dirs["mlff"],
@@ -305,8 +308,8 @@ class MLFFTrainingIteration:
                                        "--device cuda --mode aotinductor "
                                        "--target pair_nequip"
                                        )
-            self.mods["md"].module[i].module.template_input_script({"${MODEL_MLFF}": "mlff.nequip.pt2",
-                                                      "${SEED}": str(random.randint(1, 100))})
+            # self.mods["md"].module[i].module.template_input_script({"${MODEL_MLFF}": "mlff.nequip.pt2",
+            #                                           "${SEED}": str(random.randint(1, 100))})
         self.mods["md"].execute(dry_run = DRY_RUN)
     
     def step_md_finished(self):

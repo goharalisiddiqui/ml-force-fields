@@ -111,8 +111,8 @@ class COLVARMonitor(MonitorBase):
         driver_dir = module.driver_dir
         plumed_file = f"{driver_dir}/{self.args['plumed_filename']}"
         if not os.path.exists(plumed_file):
-            self.log_line(f"PLUMED file '{plumed_file}' not found "
-                          "in module driver directory. Assuming criterion met.")
+            # self.log_line(f"PLUMED file '{plumed_file}' not found "
+            #               "in module driver directory. Assuming criterion not met.")
             return None, -1
         column_name = self.args['column_name']
         with open(plumed_file, 'r') as f:
@@ -121,8 +121,9 @@ class COLVARMonitor(MonitorBase):
             header = [a for a in header if a not in ["#!", "FIELDS"]]  # Remove empty entries
             header = [h.upper() for h in header]
             if column_name.upper() not in header:
-                self.raise_error(f"Column '{column_name}' not found "
+                self.log_line(f"Column '{column_name}' not found "
                                  f"in PLUMED file '{plumed_file}'.")
+                return None, -1
             col_index = header.index(column_name.upper())
         return plumed_file, col_index
     
@@ -134,7 +135,7 @@ class COLVARMonitor(MonitorBase):
         self.check_input_module(module)
         plumed_file, col_index = self.get_plumed_file(module)
         if plumed_file is None:
-            return True
+            return False
         criterion_reached = self.check_plumed_file(plumed_file, col_index)
         return criterion_reached
     
@@ -156,13 +157,17 @@ class COLVARMonitor(MonitorBase):
         values = self.get_values_from_colvar(plumed_file, 
                                              col_idx, 
                                              n_vals=math.inf,
-                                             reverse=True
+                                             reverse=False,
                                             ) # Get all values
         
         for idx in range(n_required_vals - 1, len(values)):
             vals_to_check = values[idx - n_required_vals + 1: idx + 1]
             if self.criterion(vals_to_check):
                 self.log_line(f"Criterion met at step {idx}.")
+                if True: # Debugging info
+                    self.log_line("Values: " + ", ".join(map(str, values)))
+                    self.log_line("Threshold=" + str(self.args['threshold']))
+                    self.log_line("Criterion type=" + self.args['criterion_type'])
                 return idx
         self.log_line("Criterion not met in any step. Values: " + ", ".join(map(str, values)))
         return -1

@@ -41,7 +41,7 @@ class SingleMLFF(SingleBase):
         input_file = os.path.abspath(os.path.join(self.system_input_dir, self.input_filename))
         run_dir = self.driver_dir
         mlff = MLFFDriver(input_file=input_file,
-                            run_name=self.run_name,
+                            run_name=self.run_tag,
                             run_dir=run_dir,
                             verbose=self.verbose,
                             meta=self.settings,

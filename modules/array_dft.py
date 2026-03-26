@@ -32,6 +32,8 @@ class ArrayDFT(ArrayBase):
             slurm_settings=self.slurm_settings,
             slurm_preamble=self.slurm_preamble,
             settings=self.settings,
+            extra_precommands=self.extra_precommands,
+            extra_postcommands=self.extra_postcommands,
             verbose=self.verbose,
             output_to_file=False,
             subdir_run=True,

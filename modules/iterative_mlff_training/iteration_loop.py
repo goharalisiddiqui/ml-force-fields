@@ -141,6 +141,16 @@ class MLFFTraining:
         # If we load a module we need to setup logging again
         if module.output_to_file:
             module.setup_logging()
+        
+        # We check if the iteration directopries exist, if not we remove the iterations
+        iteration_idxs_to_remove = []
+        for ind, it in enumerate(module.iterations):
+            iter_dir = it.run_dir
+            if not os.path.exists(iter_dir):
+                module.log_line(f"Iteration directory {iter_dir} does not exist. Removing iteration {it.iter_name}.")
+                iteration_idxs_to_remove.append(ind)
+        for ind in iteration_idxs_to_remove:
+            del module.iterations[ind]
 
         # Setup execution script in case steps were updated
         if hasattr(module, 'iterations') and len(module.iterations) > 0:
@@ -154,7 +164,6 @@ class MLFFTraining:
                 module.raise_error(f"Cannot force to start from step '{force_start_last_iteration_from}' as it is not a valid step.")
             module.iterations[-1].change_status(force_start_last_iteration_from)
         return module
-        
 
     def create_iteration(self, 
                          iteration_name: str, 
@@ -166,6 +175,7 @@ class MLFFTraining:
             system_name=self.system_name,
             run_root=self.run_dir,
             iteration_name=iteration_name,
+            run_tag=f"{self.system_name}_{self.run_name}_{iteration_name}",
             force_fresh=self.force_fresh,
             structure_file=self.structure_file,
             modules=self.modules,

@@ -30,6 +30,8 @@ class ArrayBase(ABC):
                  slurm_settings: Optional[Dict[str, str]] = {},
                  slurm_preamble: Optional[List[str]] = [],
                  settings: Optional[Dict] = {},
+                 extra_precommands: List[str] = [],
+                 extra_postcommands: List[str] = [],
                  verbose: bool = True,
                  output_to_file: bool = True,
                  ):
@@ -86,6 +88,8 @@ class ArrayBase(ABC):
         self.slurm_settings = slurm_settings
         self.slurm_preamble = slurm_preamble
         self.settings = settings
+        self.extra_precommands = extra_precommands
+        self.extra_postcommands = extra_postcommands
         self.module = []
     
     def log_line(self, message: str):
@@ -139,11 +143,11 @@ class ArrayBase(ABC):
             print(print_seq[idx % len(print_seq)], end='\r', flush=True)
             idx += 1
             sleep(patience)
-        if idx > 5: # Start monitoring after some waiting to let the simulation engine initialize.
-            for mod in self.module:
-                if monitor.analyse(mod):
-                    self.log_line(f"Monitor criterion met for module {mod.run_name}. Cancelling job.")
-                    mod.cancel_job()
+            if idx > 5: # Start monitoring after some waiting to let the simulation engine initialize.
+                for mod in self.module:
+                    if mod.is_running() and monitor.analyse(mod):
+                        self.log_line(f"Monitor criterion met for module {mod.run_name}. Cancelling job.")
+                        mod.cancel_job()
 
     def is_running(self) -> bool:
         for mod in self.module:
